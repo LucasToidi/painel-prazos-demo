@@ -116,7 +116,17 @@ Apliquei ao demo a auditoria `web-design-guidelines` (snapshot pinado, sem fetch
 
 Validação: `node --check app.js`, `tests/demo.test.mjs: OK`, Lighthouse (acessibilidade 1,0 / boas práticas 1,0 / SEO 1,0, sem falhas) e Playwright a 390×844 (sem overflow, inputs 16 px, nenhum botão abaixo de 44 px).
 
-## 8. Validação realizada
+## 8. Vídeos de design e animação — o que foi aplicado
+
+Quatro agentes auditaram o demo em paralelo (anti-slop/tipografia, princípios de movimento, shortlist de animações e crítica Impeccable). Apliquei apenas o que serve a um dashboard Operate usado várias vezes ao dia:
+
+**Anti-slop (vídeo 1):** a única fonte problemática era `Inter` declarada mas não carregada. Agora há **IBM Plex Sans / Serif / Mono auto-hospedadas** em `./fonts/` (OFL, sem CDN, sem build) — Serif no `h1`, Mono em IDs/datas/`kbd`. Travessões decorativos viraram `·` e o placeholder `—` virou `n/d`. Sombras foram reduzidas a modal/drawer/menu; raios unificados em 10/6 px. Os 3 cards de Renovações viraram faixa-resumo inline. Mantive de propósito: faixas coloridas semânticas e chevron de disclosure (são funcionais, não enfeite).
+
+**Impeccable (vídeo 1):** a "régua de urgência" deixou de ser frase e virou eixo real na Visão geral (14 pinos posicionados por `delta`, pino central = hoje). Os 4 KPIs viraram contadores inline. A fila de avisos ganhou uma **capa do fila** com o pior atrasado em destaque e os demais como ledger denso. Cópia canônica única: "ordenados por dias de atraso, agrupados por faixa". Corrigi `PG NF NF-2026-…` para usar o número canônico com prefixo derivado do `kind`.
+
+**Movimento (vídeos 2/3 + Emil):** tokens `--ease-out/--ease-in-out/--ease-drawer` com curvas fortes; `:active` com `scale(.97)` em todos os pressables; resposta imediata (sem `scroll-behavior: smooth`); toast com entrada curta de 120 ms via `@starting-style` (sem quique); campo inválido treme 180 ms só na submissão; `prefers-reduced-motion` preserva fades e remove só movimento. **Não animei** command palette (teclado, 100+/dia), busca, steppers, filtros, troca de view nem conclusão repetida — a conclusão já tem saída de 160 ms. Descartei confete, cartão 3D, botão líquido, sino, texto letra por letra, carrossel, gooey, push-back e button-to-panel: ou duplicam o que já existe (drawer/modal/paleta/toast) ou animam geometria/filtros proibidos.
+
+## 9. Validação realizada
 
 - Servidor local `node server.js` + navegador Chromium em `http://localhost:5173`.
 - Fluxos exercitados: navegação entre as 10 views, conclusão de avisos e desfazer, cadastro de processo FAG, edição/configuração de alertas, calendário, relatório, abertura de detalhes, inclusão de nota fiscal e alternância de tema.

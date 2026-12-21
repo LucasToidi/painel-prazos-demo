@@ -1,5 +1,5 @@
 /* ============================================================
-   Painel de Prazos — versão demo (sem backend)
+   Painel de Prazos · versão demo (sem backend)
    Toda a persistência é localStorage. Dados fictícios.
    Melhorias aplicadas a partir da auditoria: ver docs/IMPROVEMENTS.md
    ============================================================ */
@@ -46,7 +46,7 @@ const MOBILE_NAV = ['dashboard', 'avisos', 'processos', 'calendario', 'relatorio
 
 const TITLES = {
   dashboard: ['Visão geral', 'O que precisa da sua atenção hoje.'],
-  avisos: ['Quadro de Avisos', 'Avisos ordenados por urgência, agrupados por tipo.'],
+  avisos: ['Quadro de Avisos', 'Ordenados por dias de atraso, agrupados por faixa.'],
   processos: ['Processos', 'Consulte, filtre e cadastre processos FAG e SECTI.'],
   pagamentos: ['Pagamentos', 'Parcelas do mês e notas fiscais SECTI.'],
   calendario: ['Calendário', 'Todos os vencimentos em um único lugar.'],
@@ -296,7 +296,7 @@ function renderHeader() {
   document.getElementById('eyebrow').textContent = ui.view === 'dashboard' ? 'Workspace' : 'Painel de Prazos';
   document.getElementById('pageTitle').textContent = title;
   document.getElementById('pageSub').textContent = sub;
-  document.title = `${title} · Painel de Prazos — Demonstração`;
+  document.title = `${title} · Painel de Prazos · Demonstração`;
 }
 
 function setStatus(msg = '') {
@@ -373,25 +373,27 @@ function viewDashboard() {
   const today = alerts.filter((a) => a.level === 'today').length;
   const soon = alerts.filter((a) => a.level === 'soon').length;
   const pend = getPendencies().length;
-  const cards = [
-    { label: 'Vencidos', value: late, hint: 'Exigem providência imediata', cls: 'is-danger', badge: 'Urgente' },
-    { label: 'Vencem hoje', value: today, hint: 'Resolva ainda hoje', cls: 'is-danger', badge: 'Hoje' },
-    { label: 'Em alerta', value: soon, hint: 'Dentro da antecedência', cls: 'is-warning', badge: 'Atenção' },
-    { label: 'Pendências', value: pend, hint: 'Datas incompletas ou vencidas', cls: 'is-info', badge: 'Conferir' },
-  ];
+  const pins = alerts.slice(0, 14).map((a) => {
+    const pos = 50 + Math.max(-45, Math.min(45, (a.delta ?? 0) * 1.5));
+    const kind = a.level === 'soon' || a.level === 'ok' ? a.level : '';
+    return `<span class="pin ${kind}" style="left:${pos}%" title="${esc(a.label)} · ${esc(a.process.id)}"></span>`;
+  }).join('');
   const priority = alerts.slice(0, 5);
   return `
     <section class="section-head">
-      <div><h2>Sinais que importam</h2><p>Quatro indicadores, ordenados por urgência.</p></div>
+      <div><h2>Distância até o vencimento</h2><p>Cada quadrado é um aviso; o pino central é hoje.</p></div>
       <button class="btn" data-action="nav" data-view="avisos">Ver quadro de avisos</button>
     </section>
-    <div class="grid">${cards.map((c) => `
-      <article class="card metric ${c.cls}">
-        <span class="label">${esc(c.label)}</span>
-        <strong>${c.value}</strong>
-        <span class="badge-text">${esc(c.badge)}</span>
-        <span class="hint">${esc(c.hint)}</span>
-      </article>`).join('')}</div>
+    <div class="card">
+      <div class="ruler"><span class="now"></span>${pins}</div>
+      <div class="ruler-label"><span>−30 d</span><span>−7 d</span><span>hoje</span><span>+7 d</span><span>+30 d</span></div>
+      <div class="inline-counters">
+        <span class="inline-counter"><b>${late}</b> vencidos</span>
+        <span class="inline-counter"><b>${today}</b> vencem hoje</span>
+        <span class="inline-counter"><b>${soon}</b> em alerta</span>
+        <span class="inline-counter"><b>${pend}</b> pendências</span>
+      </div>
+    </div>
 
     <section class="section-head">
       <div><h2>Prioridades agora</h2><p>Os avisos mais urgentes aparecem primeiro.</p></div>
@@ -402,11 +404,11 @@ function viewDashboard() {
   `;
 }
 
-function alertCard(a, selectable = true) {
-  const deltaText = a.delta === null ? '—'
+function alertCard(a, selectable = true, ledger = false) {
+  const deltaText = a.delta === null ? 'n/d'
     : a.delta < 0 ? `Vencido há ${Math.abs(a.delta)} d` : a.delta === 0 ? 'Vence hoje' : `Em ${a.delta} d`;
   const kindLabel = { pay: 'Pagamento', ren: 'Contrato', ata: 'Ata', pncp: 'PNCP', nf: 'Nota fiscal' }[a.kind] || 'Aviso';
-  return `<article class="alert ${a.level}">
+  return `<article class="alert ${a.level} ${ledger ? 'ledger' : ''}">
     ${selectable ? `<input type="checkbox" data-action="select-alert" data-key="${esc(a.key)}" ${ui.selected.has(a.key) ? 'checked' : ''} aria-label="Selecionar aviso: ${esc(a.label)}">` : ''}
     <div class="alert-main">
       <strong>${esc(a.label)} <span class="tag ${a.level === 'late' ? 'danger' : a.level === 'soon' ? 'warning' : 'primary'}">${esc(kindLabel)}</span></strong>
@@ -421,28 +423,46 @@ function alertCard(a, selectable = true) {
   </article>`;
 }
 
+function featuredAlert(a) {
+  const days = a.delta ?? 0;
+  const count = days < 0 ? Math.abs(days) : days;
+  const label = days < 0 ? 'dias atrasado' : days === 0 ? 'vence hoje' : 'dias para vencer';
+  const pos = 50 + Math.max(-45, Math.min(45, days * 1.5));
+  return `<article class="featured-alert">
+    <span class="featured-label">${label}</span>
+    <span class="featured-days">${count}</span>
+    <span class="featured-id">${esc(a.process.id)}</span>
+    <div class="alert-main"><strong>${esc(a.label)}</strong><p>${esc(a.process.subject)}</p></div>
+    <div class="ruler"><span class="now"></span><span class="pin ${a.level === 'soon' || a.level === 'ok' ? a.level : ''}" style="left:${pos}%"></span></div>
+    <button class="btn btn-primary" data-action="resolve-alert" data-key="${esc(a.key)}">Concluir</button>
+  </article>`;
+}
+
 function viewAvisos() {
   const all = computeAlerts();
   const shown = ui.avisoKind === 'all' ? all : all.filter((a) => a.kind === ui.avisoKind);
+  const featured = shown[0];
+  const rest = shown.slice(1);
   const groups = [
-    { key: 'late', label: 'Vencidos', list: shown.filter((a) => a.level === 'late') },
-    { key: 'today', label: 'Vencem hoje', list: shown.filter((a) => a.level === 'today') },
-    { key: 'soon', label: 'Em alerta', list: shown.filter((a) => a.level === 'soon') },
-    { key: 'ok', label: 'Próximos', list: shown.filter((a) => a.level === 'ok') },
+    { key: 'late', label: 'Vencidos', list: rest.filter((a) => a.level === 'late') },
+    { key: 'today', label: 'Vencem hoje', list: rest.filter((a) => a.level === 'today') },
+    { key: 'soon', label: 'Em alerta', list: rest.filter((a) => a.level === 'soon') },
+    { key: 'ok', label: 'Próximos', list: rest.filter((a) => a.level === 'ok') },
   ];
   const options = [['all', 'Todos os avisos'], ['pay', 'Pagamentos'], ['ren', 'Contratos'], ['ata', 'Atas'], ['pncp', 'Publicações PNCP'], ['nf', 'Notas fiscais SECTI']];
   return `
     <section class="section-head">
-      <div><h2>Fila de avisos prioritários</h2><p>${all.length} avisos ativos · agrupados por faixa de urgência.</p></div>
+      <div><h2>Fila de avisos prioritários</h2><p>${all.length} avisos · ordenados por dias de atraso, agrupados por faixa.</p></div>
       <label class="field" style="min-width:220px"><span>Filtrar por tipo</span>
         <select data-action="filter-kind">${options.map(([v, l]) => `<option value="${v}" ${ui.avisoKind === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       </label>
     </section>
-    ${shown.length ? groups.filter((g) => g.list.length).map((g) => `
+    ${shown.length ? `${featured ? featuredAlert(featured) : ''}
+      ${groups.filter((g) => g.list.length).map((g) => `
       <section class="alert-group">
         <h3 class="alert-group-title">${esc(g.label)} <span class="tag">${g.list.length}</span></h3>
-        <div class="alert-list">${g.list.map((a) => alertCard(a)).join('')}</div>
-      </section>`).join('') + `
+        <div class="alert-list">${g.list.map((a) => alertCard(a, true, true)).join('')}</div>
+      </section>`).join('')}` + `
       ${ui.selected.size ? `<div class="bulk-bar" role="toolbar" aria-label="Ações em lote para ${ui.selected.size} avisos selecionados" tabindex="-1">
         <p class="sr-only" role="status" aria-live="polite">${ui.selected.size} aviso(s) selecionado(s). Barra de ações disponível.</p>
         <span>${ui.selected.size} selecionado(s)</span>
@@ -543,7 +563,7 @@ function viewPagamentos() {
       </div>
     </section>
     <div class="table-wrap">
-      <table><caption>Parcelas de ${esc(label)} — ${rows.length} linha(s)</caption>
+      <table><caption>Parcelas de ${esc(label)} · ${rows.length} linha(s)</caption>
         <thead><tr><th scope="col">Vencimento</th><th scope="col">Processo</th><th scope="col">Assunto</th><th scope="col" class="num">Valor</th><th scope="col">Situação</th><th scope="col"><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>${rows.length ? rows.map((r) => `<tr>
           <td>${esc(fmtDate(r.due))}</td><td>${esc(r.p.id)}</td><td>${esc(r.p.subject)}</td>
@@ -556,10 +576,10 @@ function viewPagamentos() {
 
     <section class="section-head"><div><h2>Notas fiscais SECTI</h2><p>Emissão, liberação contábil e pagamento previsto.</p></div></section>
     <div class="table-wrap">
-      <table><caption>Notas fiscais — ${secti.length} registro(s)</caption>
+      <table><caption>Notas fiscais · ${secti.length} registro(s)</caption>
         <thead><tr><th scope="col">Processo / OF</th><th scope="col">Nota fiscal</th><th scope="col">Medição</th><th scope="col">Emissão</th><th scope="col">Liberação</th><th scope="col">Previsto</th><th scope="col">Situação</th></tr></thead>
         <tbody>${secti.length ? secti.map(({ p, inv }) => `
-          <tr><td>${esc(p.id)} · ${esc(p.secti.orderNumber || '—')}</td><td>${esc(inv.number)}</td>
+          <tr><td>${esc(p.id)} · ${esc(p.secti.orderNumber || 'n/d')}</td><td>${esc(inv.number)}</td>
           <td>${esc(fmtDate(inv.closing))}</td><td>${esc(fmtDate(inv.issued))}</td><td>${esc(fmtDate(inv.released))}</td>
           <td>${esc(fmtDate(inv.due || (inv.released ? addDays(inv.released, state.config.sectiPayment) : '')))}</td>
           <td><span class="tag ${inv.paid ? 'success' : 'warning'}">${inv.paid ? 'Pago' : 'Em acompanhamento'}</span></td></tr>`).join('')
@@ -585,9 +605,8 @@ function viewRenovacoes() {
   const counts = { 'Vencido': 0, 'Em alerta': 0, 'Programado': 0 };
   items.forEach((i) => counts[i.status]++);
   return `
-    <div class="grid" style="margin-bottom:18px">
-      ${Object.entries(counts).map(([k, v], idx) => `<article class="card metric ${['is-danger', 'is-warning', 'is-info'][idx]}">
-        <span class="label">${k}</span><strong>${v}</strong><span class="hint">Contratos e atas</span></article>`).join('')}
+    <div class="summary-strip">
+      ${Object.entries(counts).map(([k, v]) => `<span class="summary-item"><b>${v}</b> ${esc(k)}</span>`).join('')}
     </div>
     ${items.length ? `<div class="table-wrap"><table><caption>Vigência de contratos e atas</caption>
       <thead><tr><th scope="col">Processo</th><th scope="col">Instrumento</th><th scope="col">Fim da vigência</th><th scope="col">Dias</th><th scope="col">Situação</th></tr></thead>
@@ -612,8 +631,8 @@ function toEvents() {
     if (p.contract?.pubEnd) add(p.contract.pubEnd, 'pncp', `PNCP ${p.id}`, p.uid);
     if (p.ata?.pubEnd) add(p.ata.pubEnd, 'pncp', `PNCP ${p.id}`, p.uid);
     for (const inv of p.secti?.invoices || []) {
-      add(inv.closing, 'nf', `NF ${inv.number}`, p.uid);
-      add(inv.due || (inv.released ? addDays(inv.released, state.config.sectiPayment) : ''), 'nf', `PG NF ${inv.number}`, p.uid);
+      add(inv.closing, 'nf', inv.number, p.uid);
+      add(inv.due || (inv.released ? addDays(inv.released, state.config.sectiPayment) : ''), 'nf', inv.number, p.uid);
     }
   }
   return events;
@@ -710,7 +729,7 @@ function viewRelatorios() {
         ${headers.map(([k, l]) => `<label class="checkline"><input type="checkbox" data-action="toggle-col" data-key="${k}" ${ui.hiddenCols.has(k) ? '' : 'checked'}> ${esc(l)}</label>`).join('')}
       </div>
     </details>
-    <div class="table-wrap"><table><caption>Relatório de processos — ${rows.length} linha(s)</caption>
+    <div class="table-wrap"><table><caption>Relatório de processos · ${rows.length} linha(s)</caption>
       <thead><tr>${visible.map(([k, l]) => {
         const state = sort.key === k ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none';
         return `<th scope="col" aria-sort="${state}"><button class="btn btn-sm btn-quiet" data-action="sort-report" data-key="${k}">${esc(l)} <span aria-hidden="true">${state === 'ascending' ? '↑' : state === 'descending' ? '↓' : '↕'}</span></button></th>`;
@@ -718,7 +737,7 @@ function viewRelatorios() {
       <tbody>${rows.length ? rows.map((r) => `<tr>${visible.map(([k]) => `<td>${esc(r[k])}</td>`).join('')}</tr>`).join('')
         : `<tr><td colspan="${visible.length}">Nenhum processo com os filtros atuais.</td></tr>`}</tbody>
     </table></div>
-    <p class="table-hint">Todos os registros filtrados são exibidos — sem limite silencioso de linhas.</p>
+    <p class="table-hint">Todos os registros filtrados são exibidos · sem limite silencioso de linhas.</p>
   `;
 }
 
@@ -905,7 +924,7 @@ function openDrawer(puid) {
   if (!p) return;
   currentDrawerUid = puid;
   const next = processNext(p);
-  const detail = (label, value) => `<div class="detail"><small>${esc(label)}</small><b>${esc(value || '—')}</b></div>`;
+  const detail = (label, value) => `<div class="detail"><small>${esc(label)}</small><b>${esc(value || 'n/d')}</b></div>`;
   document.getElementById('drawerRoot').innerHTML = `
     <div class="drawer-backdrop" data-action="drawer-backdrop">
       <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
@@ -972,16 +991,16 @@ function openProcessModal(uidEdit = null, forcedFlow = null, draftKey = null) {
     ${field('Número do contrato', 'contractNumber', v.contract?.number || '')}
     ${field('Início', 'contractStart', v.contract?.start || '', 'date')}
     ${field('Fim', 'contractEnd', v.contract?.end || '', 'date')}
-    ${field('Publicação PNCP — início', 'contractPubStart', v.contract?.pubStart || '', 'date')}
-    ${field('Publicação PNCP — fim', 'contractPubEnd', v.contract?.pubEnd || '', 'date')}`;
+    ${field('Publicação PNCP · início', 'contractPubStart', v.contract?.pubStart || '', 'date')}
+    ${field('Publicação PNCP · fim', 'contractPubEnd', v.contract?.pubEnd || '', 'date')}`;
 
   const ataFields = `<div class="form-section">Ata de registro de preços</div>
     <label class="checkline full"><input type="checkbox" name="hasAta" ${v.ata?.has ? 'checked' : ''}> Possui ata</label>
     ${field('Número da ata', 'ataNumber', v.ata?.number || '')}
     ${field('Início', 'ataStart', v.ata?.start || '', 'date')}
     ${field('Fim', 'ataEnd', v.ata?.end || '', 'date')}
-    ${field('Publicação PNCP — início', 'ataPubStart', v.ata?.pubStart || '', 'date')}
-    ${field('Publicação PNCP — fim', 'ataPubEnd', v.ata?.pubEnd || '', 'date')}`;
+    ${field('Publicação PNCP · início', 'ataPubStart', v.ata?.pubStart || '', 'date')}
+    ${field('Publicação PNCP · fim', 'ataPubEnd', v.ata?.pubEnd || '', 'date')}`;
 
   const paymentFields = `<div class="form-section">Pagamento recorrente</div>
     <label class="checkline full"><input type="checkbox" name="hasPayment" ${v.payment?.has ? 'checked' : ''}> Possui pagamento recorrente</label>
@@ -1052,7 +1071,7 @@ function openInvoiceModal(puid) {
   document.getElementById('modalRoot').innerHTML = `
     <div class="modal-backdrop" data-action="modal-backdrop">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="nfTitle" style="max-width:560px">
-        <div class="modal-head"><div><h2 id="nfTitle">Adicionar nota fiscal — ${esc(p.id)}</h2>
+        <div class="modal-head"><div><h2 id="nfTitle">Adicionar nota fiscal · ${esc(p.id)}</h2>
           <p class="help">Dados fictícios para demonstração.</p></div>
           <button class="btn" data-action="close-modal" aria-label="× Fechar">×</button></div>
         <form id="nfForm" class="form-grid">
@@ -1088,8 +1107,8 @@ function openImportPreview() {
         <div class="table-wrap"><table><caption>Prévia da importação</caption>
           <thead><tr><th scope="col">#</th><th scope="col">Dados lidos</th><th scope="col">Problemas</th><th scope="col">Decisão</th></tr></thead>
           <tbody>${preview.rows.map((r) => `<tr>
-            <td>${r.i}</td><td>${esc(r.raw.id || '—')} · ${esc(r.raw.subject || '—')}</td>
-            <td>${r.issues.length ? esc(r.issues.join(', ')) : '—'}</td>
+            <td>${r.i}</td><td>${esc(r.raw.id || 'n/d')} · ${esc(r.raw.subject || 'n/d')}</td>
+            <td>${r.issues.length ? esc(r.issues.join(', ')) : 'n/d'}</td>
             <td><select data-action="import-decision" data-row="${r.i}" aria-label="Decisão da linha ${r.i}">
               <option value="accept" ${r.decision === 'accept' ? 'selected' : ''}>Aceitar</option>
               <option value="reject" ${r.decision === 'reject' ? 'selected' : ''}>Rejeitar</option>
@@ -1404,6 +1423,14 @@ document.addEventListener('input', (e) => {
   }
 });
 
+function shake(el) {
+  if (!el) return;
+  el.classList.remove('field-shake');
+  void el.offsetWidth;
+  el.classList.add('field-shake');
+  el.addEventListener('animationend', () => el.classList.remove('field-shake'), { once: true });
+}
+
 function handleProcessSubmit(e) {
   e.preventDefault();
     const f = collectForm();
@@ -1415,8 +1442,10 @@ function handleProcessSubmit(e) {
       box.setAttribute('role', 'alert');
       box.innerHTML = `<strong>Há ${errors.length} problema(s):</strong><br>` + errors.map((x) => esc(x)).join('<br>');
       document.getElementById('processForm').prepend(box);
-      box.scrollIntoView({ block: 'center' });
-      document.getElementById('processForm').querySelector('input')?.focus();
+      box.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const firstInput = document.getElementById('processForm').querySelector('input');
+      firstInput?.focus();
+      shake(firstInput);
       return;
     }
     const flow = document.getElementById('modalTitle')?.textContent.includes('SECTI')
@@ -1444,7 +1473,9 @@ function handleInvoiceSubmit(e) {
   e.preventDefault();
     const f = Object.fromEntries([...e.target.elements].filter((el) => el.name).map((el) => [el.name, el.type === 'checkbox' ? el.checked : el.value]));
     if (!/^NF-?\d{4}-\d+$/i.test(String(f.number || '').trim())) {
-      toast('Informe um número no formato NF-2026-0001.'); return;
+      toast('Informe um número no formato NF-2026-0001.');
+      shake(e.target.elements.number);
+      return;
     }
     const p = state.processes.find((x) => x.uid === currentDrawerUid);
     if (!p) return;

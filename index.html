@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Demonstração de um painel de gestão de prazos contratuais, pagamentos e notas fiscais. Dados fictícios.">
   <meta name="theme-color" content="#14213D">
-  <title>Painel de Prazos — Demonstração</title>
+  <title>Painel de Prazos · Demonstração</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <a class="skip-link" href="#view">Ir para o conteúdo</a>
   <div class="demo-banner" role="note">
-    <strong>Demonstração</strong> · dados fictícios · tudo fica apenas neste navegador
+    <strong>DEMO</strong> · dados fictícios · tudo fica apenas neste navegador
   </div>
 
   <div class="app">
@@ -42,11 +42,16 @@
           <p class="subtitle" id="pageSub">O que precisa da sua atenção hoje.</p>
         </div>
         <div class="top-actions">
-          <button class="btn btn-quiet" data-action="open-command" aria-keyshortcuts="Control+K Meta+K">Ir para <kbd>⌘&nbsp;K</kbd></button>
+          <button class="btn btn-quiet" data-action="open-command" aria-keyshortcuts="Control+K Meta+K"><kbd>⌘&nbsp;K</kbd></button>
           <button class="btn btn-quiet" data-action="toggle-theme">Tema</button>
-          <button class="btn btn-quiet" data-action="export-backup">Exportar backup</button>
-          <button class="btn btn-quiet" data-action="import-backup">Importar backup</button>
-          <button class="btn btn-quiet" data-action="reset-demo">Reiniciar demo</button>
+          <details class="top-menu">
+            <summary class="btn btn-quiet" aria-label="Mais ações">…</summary>
+            <div class="top-menu-list">
+              <button class="btn btn-sm" data-action="export-backup">Exportar backup</button>
+              <button class="btn btn-sm" data-action="import-backup">Importar backup</button>
+              <button class="btn btn-sm" data-action="reset-demo">Reiniciar demo</button>
+            </div>
+          </details>
           <input type="file" id="backupFile" accept=".json,application/json" hidden>
         </div>
       </header>

@@ -44,13 +44,13 @@ const moneyFmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: '
 
 export function fmtDate(s) {
   const d = parseISO(s);
-  if (!d) return '—';
+  if (!d) return 'n/d';
   return dateFmt.format(d);
 }
 
 export function fmtMonthYear(s) {
   const d = parseISO(s);
-  if (!d) return '—';
+  if (!d) return 'n/d';
   return monthFmt.format(d);
 }
 
@@ -132,17 +132,17 @@ export const DEFAULT_CONFIG = Object.freeze({
 export function seedState() {
   const specs = [
     {
-      id: '0123/2026', subject: 'Contrato de manutenção predial — Bloco A', institution: 'Secretaria de Obras (fictícia)',
+      id: '0123/2026', subject: 'Contrato de manutenção predial · Bloco A', institution: 'Secretaria de Obras (fictícia)',
       flow: 'FAG', age: 40, contract: { number: 'CT-0042/2026', start: -200, end: 18, pubStart: -190, pubEnd: 7 },
       payment: { first: -40, day: 10, value: 18400 }, firstPaid: true,
     },
     {
-      id: '0087/2026', subject: 'Ata de registro de preços — material de limpeza', institution: 'Almoxarifado Central (fictício)',
+      id: '0087/2026', subject: 'Ata de registro de preços · material de limpeza', institution: 'Almoxarifado Central (fictício)',
       flow: 'FAG', age: 65, ata: { number: 'ARP-0011/2026', start: -150, end: 45, pubStart: -140, pubEnd: 3 },
       payment: { first: -25, day: 15, value: 6200 },
     },
     {
-      id: '0211/2026', subject: 'Ordem de fornecimento — equipamentos de informática', institution: 'Secretaria de Tecnologia (fictícia)',
+      id: '0211/2026', subject: 'Ordem de fornecimento · equipamentos de informática', institution: 'Secretaria de Tecnologia (fictícia)',
       flow: 'SECTI', age: 28, secti: {
         orderNumber: 'OF-0098/2026',
         invoices: [
@@ -152,18 +152,18 @@ export function seedState() {
       },
     },
     {
-      id: '0156/2026', subject: 'Contrato de consultoria — plano diretor', institution: 'Secretaria de Planejamento (fictícia)',
+      id: '0156/2026', subject: 'Contrato de consultoria · plano diretor', institution: 'Secretaria de Planejamento (fictícia)',
       flow: 'FAG', age: 90, contract: { number: 'CT-0031/2026', start: -300, end: -6, pubStart: -290, pubEnd: -280 },
       payment: { first: -90, day: 20, value: 32500 },
       notes: 'Vigência encerrada; aguardando decisão sobre prorrogação.',
     },
     {
-      id: '0044/2026', subject: 'Ata de registro de preços — gêneros alimentícios', institution: 'Secretaria de Educação (fictícia)',
+      id: '0044/2026', subject: 'Ata de registro de preços · gêneros alimentícios', institution: 'Secretaria de Educação (fictícia)',
       flow: 'FAG', age: 120, ata: { number: 'ARP-0004/2026', start: -260, end: 12, pubStart: -250 },
       payment: { first: -60, day: 5, value: 12800 },
     },
     {
-      id: '0198/2026', subject: 'Fornecimento de medicamentos — lote 03', institution: 'Secretaria de Saúde (fictícia)',
+      id: '0198/2026', subject: 'Fornecimento de medicamentos · lote 03', institution: 'Secretaria de Saúde (fictícia)',
       flow: 'SECTI', age: 15, secti: {
         orderNumber: 'OF-0071/2026',
         invoices: [
@@ -183,7 +183,7 @@ export function seedState() {
       payment: { first: -50, day: 12, value: 9900 },
     },
     {
-      id: '0134/2026', subject: 'Aquisição de mobiliário — salas de reunião', institution: 'Almoxarifado Central (fictício)',
+      id: '0134/2026', subject: 'Aquisição de mobiliário · salas de reunião', institution: 'Almoxarifado Central (fictício)',
       flow: 'SECTI', age: 34, secti: {
         orderNumber: 'OF-0082/2026',
         invoices: [{ number: 'NF-2026-0402', closing: -3, issued: -2, sent: -1, released: -1, due: 19, paid: '', needsAlert: true }],
@@ -196,12 +196,12 @@ export function seedState() {
       notes: 'Contrato vencido. Registro mantido para histórico.',
     },
     {
-      id: '0240/2026', subject: 'Ata de registro de preços — papelaria', institution: 'Secretaria de Educação (fictícia)',
+      id: '0240/2026', subject: 'Ata de registro de preços · papelaria', institution: 'Secretaria de Educação (fictícia)',
       flow: 'FAG', age: 75, ata: { number: 'ARP-0018/2026', start: -120, end: 95, pubStart: -115, pubEnd: -108 },
       payment: { first: -35, day: 31, value: 4300 }, firstPaid: true,
     },
     {
-      id: '0189/2026', subject: 'Ordem de fornecimento — impressoras', institution: 'Secretaria de Tecnologia (fictícia)',
+      id: '0189/2026', subject: 'Ordem de fornecimento · impressoras', institution: 'Secretaria de Tecnologia (fictícia)',
       flow: 'SECTI', age: 5, secti: {
         orderNumber: 'OF-0103/2026',
         invoices: [{ number: 'NF-2026-0420', closing: 9, issued: '', sent: '', released: '', due: '', needsAlert: true }],
@@ -213,7 +213,7 @@ export function seedState() {
       payment: { first: -70, day: 25, value: 41200 },
     },
     {
-      id: '0316/2026', subject: 'Fornecimento de água mineral — eventos', institution: 'Secretaria de Cultura (fictícia)',
+      id: '0316/2026', subject: 'Fornecimento de água mineral · eventos', institution: 'Secretaria de Cultura (fictícia)',
       flow: 'SECTI', age: 22, secti: {
         orderNumber: 'OF-0091/2026',
         invoices: [{ number: 'NF-2026-0399', closing: -12, issued: -11, sent: -10, released: -8, due: 12, paid: '', needsAlert: true }],
