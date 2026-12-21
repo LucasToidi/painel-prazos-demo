@@ -7,6 +7,7 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const css = readFileSync(path.join(root, 'styles.css'), 'utf8');
 const js = readFileSync(path.join(root, 'app.js'), 'utf8');
 const dataJs = readFileSync(path.join(root, 'data.js'), 'utf8');
+const html = readFileSync(path.join(root, 'index.html'), 'utf8');
 
 // Bug: .nav { display: grid } vence a regra de UA [hidden] { display: none }
 assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important/, 'CSS deve forçar [hidden] a display:none');
@@ -74,5 +75,20 @@ assert.match(css, /--cal-today-color/, 'calendário deve usar tokens próprios')
 assert.match(js, /pendingImport/, 'importação deve montar preview por linha');
 assert.match(js, /import-decision/, 'cada linha do preview deve ter decisão');
 assert.match(js, /rejeitadas/, 'deve haver export das linhas rejeitadas');
+
+// Vercel Web Interface Guidelines (aplicadas ao demo)
+assert.match(html, /skip-link/, 'deve haver link "Ir para o conteúdo"');
+assert.match(html, /⌘&nbsp;K/, 'atalho deve usar espaço ininterrupto');
+assert.match(html, /toastRoot[^>]*aria-live="polite"/, 'toasts devem ser anunciados');
+assert.match(css, /touch-action:\s*manipulation/, 'alvos devem evitar duplo-toque');
+assert.match(css, /overscroll-behavior:\s*contain/, 'modais/drawers devem conter overscroll');
+assert.match(css, /scroll-margin-top/, 'cabeçalhos não devem ficar sob elementos fixos');
+assert.match(css, /text-wrap:\s*balance/, 'cabeçalhos devem evitar viúvas');
+assert.match(css, /font-size:\s*16px/, 'inputs mobile devem ter 16px (evita zoom no iOS)');
+assert.match(css, /overflow-x:\s*hidden/, 'evitar scroll horizontal indesejado');
+assert.match(js, /beforeunload/, 'avisar antes de sair com rascunho pendente');
+assert.match(js, /popstate/, 'Voltar/Avançar deve restaurar o estado');
+assert.match(js, /spellcheck="false"/, 'identificadores devem desativar corretor');
+assert.match(js, /document\.title =/, 'título deve refletir a view atual');
 
 console.log('demo.test.mjs: OK');

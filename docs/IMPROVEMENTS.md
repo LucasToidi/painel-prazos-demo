@@ -103,7 +103,20 @@ Inspecionei (via GitHub/API/docs oficiais) os repositórios catalogados em `~/Do
 
 **Não apliquei, com motivo:** React/TanStack/Radix/Polaris como dependências (exigem build); FullCalendar/Dexie/RxDB/PGlite/Electric (bibliotecas grandes para 42 células e ~15 registros); CRDT/e-mail/RLS/pg_cron (sem backend); drag-and-drop de linhas; `pushState` a cada tecla (polui o histórico); sincronizar os **dados** na URL (cada navegador tem seu `localStorage` — o link reproduz só a consulta).
 
-## 7. Validação realizada
+## 7. Skills instaladas e aplicadas ao demo
+
+Instalei globalmente, via `npx skills add`, as cinco ferramentas do vídeo:
+`anthropics/skills@frontend-design`, `nextlevelbuilder/ui-ux-pro-max-skill`, `google-labs-code/stitch-skills` (16 skills), `vercel-labs/agent-skills@web-design-guidelines` — o **Agent Browser** já existia como skill `browser` + Playwright.
+
+Apliquei ao demo a auditoria `web-design-guidelines` (snapshot pinado, sem fetch de rede):
+- `index.html` — skip link, `aria-keyshortcuts`, `⌘&nbsp;K`, `aria-live` nos toasts, `translate="no"` na marca.
+- `app.js` — `document.title` por view, `popstate`, view na URL (`?v=`), `beforeunload` para rascunho pendente, `autocomplete="off"`/`spellcheck="false"` nos formulários, foco no primeiro erro, nomes acessíveis contendo o texto visível das teclas, `aria-label` alinhados.
+- `styles.css` — `touch-action: manipulation`, `overscroll-behavior: contain`, `scroll-margin-top`, `text-wrap: balance`, inputs 16 px no mobile, `.btn-sm` 44 px no mobile, `overflow-x: hidden`, `-webkit-tap-highlight-color`.
+- `AGENTS.md` — diretrizes oficiais da Vercel incluídas no repo para futuras edições.
+
+Validação: `node --check app.js`, `tests/demo.test.mjs: OK`, Lighthouse (acessibilidade 1,0 / boas práticas 1,0 / SEO 1,0, sem falhas) e Playwright a 390×844 (sem overflow, inputs 16 px, nenhum botão abaixo de 44 px).
+
+## 8. Validação realizada
 
 - Servidor local `node server.js` + navegador Chromium em `http://localhost:5173`.
 - Fluxos exercitados: navegação entre as 10 views, conclusão de avisos e desfazer, cadastro de processo FAG, edição/configuração de alertas, calendário, relatório, abertura de detalhes, inclusão de nota fiscal e alternância de tema.

@@ -296,6 +296,7 @@ function renderHeader() {
   document.getElementById('eyebrow').textContent = ui.view === 'dashboard' ? 'Workspace' : 'Painel de Prazos';
   document.getElementById('pageTitle').textContent = title;
   document.getElementById('pageSub').textContent = sub;
+  document.title = `${title} · Painel de Prazos — Demonstração`;
 }
 
 function setStatus(msg = '') {
@@ -305,6 +306,8 @@ function setStatus(msg = '') {
 /* Filtros na URL: links compartilháveis e estado preservado no refresh. */
 function applyUrlState() {
   const p = new URLSearchParams(location.search);
+  const requestedView = p.get('v');
+  if (requestedView && TITLES[requestedView]) ui.view = requestedView;
   ui.search = p.get('q') || '';
   ui.type = p.get('tipo') || 'all';
   ui.instrument = p.get('instrumento') || 'all';
@@ -327,6 +330,7 @@ function syncFilterUrl() {
   put('prazo', ui.deadline);
   put('de', ui.from);
   put('ate', ui.to);
+  if (ui.view !== 'dashboard') p.set('v', ui.view); else p.delete('v');
   const qs = p.toString();
   const next = location.pathname + (qs ? `?${qs}` : '') + location.hash;
   if (next !== location.pathname + location.search + location.hash) {
@@ -479,7 +483,7 @@ function filterBar() {
       </div>
       <div class="filters-actions"><button class="btn btn-sm" data-action="clear-filters">Limpar filtros</button></div>
     </div>` : ''}
-    <div class="chips" aria-live="polite">${active ? `<span class="chip">${active} filtro(s) ativo(s) <button class="btn btn-sm" data-action="clear-filters" aria-label="Limpar filtros">×</button></span>` : '<span class="filters-caption" style="color:var(--muted);font-size:11px">Nenhum filtro ativo</span>'}</div>`;
+    <div class="chips" aria-live="polite">${active ? `<span class="chip">${active} filtro(s) ativo(s) <button class="btn btn-sm" data-action="clear-filters" aria-label="× Limpar filtros">×</button></span>` : '<span class="filters-caption" style="color:var(--muted);font-size:11px">Nenhum filtro ativo</span>'}</div>`;
 }
 
 function viewProcessos() {
@@ -494,7 +498,7 @@ function viewProcessos() {
       const next = processNext(p);
       return `<article class="process-card">
         <button class="process-head" data-action="open-process" data-uid="${p.uid}">
-          <span class="process-id">${esc(p.id)}</span>
+          <span class="process-id" translate="no">${esc(p.id)}</span>
           <span class="process-info"><strong>${esc(p.subject)}</strong>
             <small>${esc(p.institution)} · ${esc(p.flow)}</small>
             <small class="process-next ${next.cls}">${esc(next.text)}</small>
@@ -533,9 +537,9 @@ function viewPagamentos() {
     <section class="section-head">
       <div><h2>Parcelas do mês</h2><p>Quitadas saem da lista; pendências anteriores seguem como vencidas.</p></div>
       <div class="month-nav">
-        <button class="btn btn-sm" data-action="pay-month" data-delta="-1" aria-label="Mês anterior">‹</button>
+        <button class="btn btn-sm" data-action="pay-month" data-delta="-1" aria-label="‹ Mês anterior">‹</button>
         <strong>${esc(label)}</strong>
-        <button class="btn btn-sm" data-action="pay-month" data-delta="1" aria-label="Próximo mês">›</button>
+        <button class="btn btn-sm" data-action="pay-month" data-delta="1" aria-label="› Próximo mês">›</button>
       </div>
     </section>
     <div class="table-wrap">
@@ -640,9 +644,9 @@ function viewCalendario() {
       <div><h2>Vencimentos</h2><p>Pagamentos, contratos, atas, PNCP e notas fiscais.</p></div>
       <div class="toolbar">
         <div class="month-nav">
-          <button class="btn btn-sm" data-action="cal-month" data-delta="-1" aria-label="Mês anterior">‹</button>
+          <button class="btn btn-sm" data-action="cal-month" data-delta="-1" aria-label="‹ Mês anterior">‹</button>
           <strong>${esc(label)}</strong>
-          <button class="btn btn-sm" data-action="cal-month" data-delta="1" aria-label="Próximo mês">›</button>
+          <button class="btn btn-sm" data-action="cal-month" data-delta="1" aria-label="› Próximo mês">›</button>
         </div>
         <div class="month-nav" role="group" aria-label="Visão do calendário">
           <button class="btn btn-sm ${ui.calView === 'month' ? 'btn-primary' : ''}" data-action="cal-view" data-view="month">Mês</button>
@@ -771,9 +775,9 @@ function viewAlertas() {
       <article class="ctl-card ${d[key] !== state.config[key] ? 'changed' : ''}">
         <h3>${esc(title)}</h3><p>${esc(help)}</p>
         <div class="stepper">
-          <button type="button" data-action="step" data-key="${key}" data-delta="-1" aria-label="Diminuir ${esc(title)}">−</button>
+          <button type="button" data-action="step" data-key="${key}" data-delta="-1" aria-label="− Diminuir ${esc(title)}">−</button>
           <input type="number" min="1" max="120" value="${d[key]}" data-action="config-input" data-key="${key}" aria-label="${esc(title)} em dias">
-          <button type="button" data-action="step" data-key="${key}" data-delta="1" aria-label="Aumentar ${esc(title)}">+</button>
+          <button type="button" data-action="step" data-key="${key}" data-delta="1" aria-label="+ Aumentar ${esc(title)}">+</button>
           <span class="muted">dias</span>
         </div>
       </article>`).join('')}
@@ -828,8 +832,8 @@ function openCommandPalette() {
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cmdTitle" style="max-width:520px">
         <div class="modal-head"><div><h2 id="cmdTitle">Ir para</h2>
           <p class="help">Busque uma seção do painel.</p></div>
-          <button class="btn" data-action="close-modal" aria-label="Fechar">×</button></div>
-        <input id="cmdInput" type="search" placeholder="Buscar seção" aria-label="Buscar seção" autocomplete="off">
+          <button class="btn" data-action="close-modal" aria-label="× Fechar">×</button></div>
+        <input id="cmdInput" type="search" placeholder="Buscar seção…" aria-label="Buscar seção" autocomplete="off" spellcheck="false">
         <div id="cmdList" class="nav" style="margin-top:12px"></div>
       </div>
     </div>`;
@@ -849,7 +853,7 @@ function openCommandPalette() {
     if (e.key === 'Enter') { e.preventDefault(); list.querySelector('button')?.click(); }
   });
   document.body.style.overflow = 'hidden';
-  input.focus();
+  if (window.matchMedia?.('(pointer: fine)').matches) input.focus();
 }
 
 function toast(message, opts = {}) {
@@ -860,7 +864,7 @@ function toast(message, opts = {}) {
   el.dataset.toast = id;
   el.innerHTML = `<span>${esc(message)}</span>
     ${opts.actionLabel ? `<button class="btn" data-action="toast-action" data-id="${id}">${esc(opts.actionLabel)}</button>` : ''}
-    <button class="btn" data-action="toast-close" data-id="${id}" aria-label="Fechar aviso">×</button>`;
+    <button class="btn" data-action="toast-close" data-id="${id}" aria-label="× Fechar aviso">×</button>`;
   root.append(el);
   if (opts.undo) {
     undoStack.push(opts.undo);
@@ -885,6 +889,11 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flushDraft();
 });
 window.addEventListener('pagehide', flushDraft);
+window.addEventListener('beforeunload', (e) => {
+  if (!draftTimer) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 
 function snapshotUndo(label) {
   const snapshot = JSON.stringify(state);
@@ -903,7 +912,7 @@ function openDrawer(puid) {
         <div class="drawer-head">
           <div><p class="eyebrow">Processo ${esc(p.id)}</p><h2 id="drawerTitle">${esc(p.subject)}</h2>
             <p class="help">${esc(p.institution)} · ${esc(p.flow)}</p></div>
-          <button class="btn" data-action="close-drawer" aria-label="Fechar detalhes">×</button>
+          <button class="btn" data-action="close-drawer" aria-label="× Fechar detalhes">×</button>
         </div>
         <p class="tag ${next.cls === 'danger' ? 'danger' : next.cls === 'warning' ? 'warning' : 'primary'}">${esc(next.text)}</p>
         <div class="mini-title">Identificação</div>
@@ -941,7 +950,7 @@ function closeDrawer() {
 
 function field(label, name, value = '', type = 'text', full = false) {
   return `<label class="field ${full ? 'full' : ''}"><span>${esc(label)}</span>
-    <input type="${type}" name="${name}" value="${esc(value)}"></label>`;
+    <input type="${type}" name="${name}" value="${esc(value)}" autocomplete="off" spellcheck="false"></label>`;
 }
 
 function openProcessModal(uidEdit = null, forcedFlow = null, draftKey = null) {
@@ -1005,7 +1014,7 @@ function openProcessModal(uidEdit = null, forcedFlow = null, draftKey = null) {
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-head"><div><h2 id="modalTitle">${uidEdit ? 'Editar processo' : 'Adicionar processo'}</h2>
           <p class="help">${flow ? `Fluxo ${flow}` : 'Escolha o fluxo para ver os campos adequados.'}</p></div>
-          <button class="btn" data-action="close-modal" aria-label="Fechar">×</button></div>
+          <button class="btn" data-action="close-modal" aria-label="× Fechar">×</button></div>
         ${flow ? form : chooser}
       </div>
     </div>`;
@@ -1045,7 +1054,7 @@ function openInvoiceModal(puid) {
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="nfTitle" style="max-width:560px">
         <div class="modal-head"><div><h2 id="nfTitle">Adicionar nota fiscal — ${esc(p.id)}</h2>
           <p class="help">Dados fictícios para demonstração.</p></div>
-          <button class="btn" data-action="close-modal" aria-label="Fechar">×</button></div>
+          <button class="btn" data-action="close-modal" aria-label="× Fechar">×</button></div>
         <form id="nfForm" class="form-grid">
           ${field('Número da nota fiscal', 'number', '', 'text', true)}
           ${field('Fechamento da medição', 'closing', todayISO(), 'date')}
@@ -1075,7 +1084,7 @@ function openImportPreview() {
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importTitle" style="max-width:760px">
         <div class="modal-head"><div><h2 id="importTitle">Conferir importação</h2>
           <p class="help">${esc(preview.name)} · ${preview.rows.length} linha(s) · ${accepted} aceita(s). Decida linha por linha.</p></div>
-          <button class="btn" data-action="close-modal" aria-label="Fechar">×</button></div>
+          <button class="btn" data-action="close-modal" aria-label="× Fechar">×</button></div>
         <div class="table-wrap"><table><caption>Prévia da importação</caption>
           <thead><tr><th scope="col">#</th><th scope="col">Dados lidos</th><th scope="col">Problemas</th><th scope="col">Decisão</th></tr></thead>
           <tbody>${preview.rows.map((r) => `<tr>
@@ -1407,6 +1416,7 @@ function handleProcessSubmit(e) {
       box.innerHTML = `<strong>Há ${errors.length} problema(s):</strong><br>` + errors.map((x) => esc(x)).join('<br>');
       document.getElementById('processForm').prepend(box);
       box.scrollIntoView({ block: 'center' });
+      document.getElementById('processForm').querySelector('input')?.focus();
       return;
     }
     const flow = document.getElementById('modalTitle')?.textContent.includes('SECTI')
@@ -1471,4 +1481,9 @@ const themeBtn = document.querySelector('[data-action="toggle-theme"]');
 if (themeBtn) themeBtn.textContent = themeLabel();
 
 applyUrlState();
+window.addEventListener('popstate', () => {
+  applyUrlState();
+  ui.selected.clear();
+  render();
+});
 render();
