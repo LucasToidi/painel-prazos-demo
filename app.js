@@ -17,16 +17,16 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
 }[c]));
 
 const NAV = [
-  { id: 'dashboard', label: 'Visão geral', mark: '▦', group: 'primary' },
-  { id: 'avisos', label: 'Quadro de Avisos', mark: '◔', group: 'primary' },
-  { id: 'processos', label: 'Processos', mark: '▤', group: 'primary' },
-  { id: 'pagamentos', label: 'Pagamentos', mark: 'R$', group: 'primary' },
-  { id: 'calendario', label: 'Calendário', mark: '▣', group: 'primary' },
-  { id: 'relatorios', label: 'Relatórios', mark: '▥', group: 'primary' },
-  { id: 'pendencias', label: 'Pendências', mark: '◇', group: 'more' },
-  { id: 'renovacoes', label: 'Renovações', mark: '↻', group: 'more' },
-  { id: 'rascunhos', label: 'Rascunhos', mark: '✎', group: 'more' },
-  { id: 'alertas', label: 'Config. de alertas', mark: '⚙', group: 'more' },
+  { id: 'dashboard', label: 'Visão geral', group: 'primary' },
+  { id: 'avisos', label: 'Quadro de Avisos', group: 'primary' },
+  { id: 'processos', label: 'Processos', group: 'primary' },
+  { id: 'pagamentos', label: 'Pagamentos', group: 'primary' },
+  { id: 'calendario', label: 'Calendário', group: 'primary' },
+  { id: 'relatorios', label: 'Relatórios', group: 'primary' },
+  { id: 'pendencias', label: 'Pendências', group: 'more' },
+  { id: 'renovacoes', label: 'Renovações', group: 'more' },
+  { id: 'rascunhos', label: 'Rascunhos', group: 'more' },
+  { id: 'alertas', label: 'Config. de alertas', group: 'more' },
 ];
 
 const MOBILE_NAV = ['dashboard', 'avisos', 'processos', 'calendario', 'relatorios'];
@@ -70,6 +70,7 @@ const ui = {
   calMonth: todayISO().slice(0, 7),
   payMonth: todayISO().slice(0, 7),
   configDraft: null,
+  completedToday: 0,
 };
 
 let storageOk = true;
@@ -257,7 +258,7 @@ function renderNav() {
   document.getElementById('mobileBar').innerHTML = MOBILE_NAV.map((id) => {
     const n = NAV.find((x) => x.id === id);
     return `<button type="button" data-action="nav" data-view="${id}" class="${ui.view === id ? 'active' : ''}">
-      <span class="mi" aria-hidden="true">${esc(n.mark)}</span><span>${esc(id === 'dashboard' ? 'Início' : id === 'avisos' ? 'Avisos' : id === 'processos' ? 'Processos' : id === 'calendario' ? 'Calendário' : 'Relatórios')}</span>
+      <span>${esc(id === 'dashboard' ? 'Início' : id === 'avisos' ? 'Avisos' : id === 'processos' ? 'Processos' : id === 'calendario' ? 'Calendário' : 'Relatórios')}</span>
     </button>`;
   }).join('');
 }
@@ -291,6 +292,7 @@ function setView(id) {
   if (!TITLES[id]) return;
   ui.view = id;
   ui.limit = 25;
+  ui.showMore = false;
   ui.selected.clear();
   if (id === 'alertas') ui.configDraft = { ...state.config };
   render();
@@ -435,7 +437,6 @@ function viewProcessos() {
             <small class="process-next ${next.cls}">${esc(next.text)}</small>
           </span>
           <span class="tag ${p.flow === 'SECTI' ? 'info' : 'primary'}">${esc(p.flow)}</span>
-          <span class="chev" aria-hidden="true">›</span>
         </button>
       </article>`;
     }).join('') + `
@@ -725,6 +726,8 @@ function openConfirm({ title, message, confirmLabel = 'Confirmar', danger = fals
   document.querySelector('[data-action="confirm-action"]')?.focus();
 }
 
+const doneLabel = (n) => `${n} item${n === 1 ? '' : 's'} concluído${n === 1 ? '' : 's'} nesta sessão`;
+
 function toast(message, opts = {}) {
   const root = document.getElementById('toastRoot');
   const id = uid();
@@ -765,7 +768,7 @@ function openDrawer(puid) {
         <div class="drawer-head">
           <div><p class="eyebrow">Processo ${esc(p.id)}</p><h2 id="drawerTitle">${esc(p.subject)}</h2>
             <p class="help">${esc(p.institution)} · ${esc(p.flow)}</p></div>
-          <button class="btn" data-action="close-drawer" aria-label="Fechar detalhes">✕</button>
+          <button class="btn" data-action="close-drawer" aria-label="Fechar detalhes">×</button>
         </div>
         <p class="tag ${next.cls === 'danger' ? 'danger' : next.cls === 'warning' ? 'warning' : 'primary'}">${esc(next.text)}</p>
         <div class="mini-title">Identificação</div>
@@ -867,7 +870,7 @@ function openProcessModal(uidEdit = null, forcedFlow = null, draftKey = null) {
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-head"><div><h2 id="modalTitle">${uidEdit ? 'Editar processo' : 'Adicionar processo'}</h2>
           <p class="help">${flow ? `Fluxo ${flow}` : 'Escolha o fluxo para ver os campos adequados.'}</p></div>
-          <button class="btn" data-action="close-modal" aria-label="Fechar">✕</button></div>
+          <button class="btn" data-action="close-modal" aria-label="Fechar">×</button></div>
         ${flow ? form : chooser}
       </div>
     </div>`;
@@ -907,7 +910,7 @@ function openInvoiceModal(puid) {
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="nfTitle" style="max-width:560px">
         <div class="modal-head"><div><h2 id="nfTitle">Adicionar nota fiscal — ${esc(p.id)}</h2>
           <p class="help">Dados fictícios para demonstração.</p></div>
-          <button class="btn" data-action="close-modal" aria-label="Fechar">✕</button></div>
+          <button class="btn" data-action="close-modal" aria-label="Fechar">×</button></div>
         <form id="nfForm" class="form-grid">
           ${field('Número da nota fiscal', 'number', '', 'text', true)}
           ${field('Fechamento da medição', 'closing', todayISO(), 'date')}
@@ -932,11 +935,34 @@ function openInvoiceModal(puid) {
 
 function resolveKeys(keys) {
   if (!keys.length) return;
-  const undo = snapshotUndo(`Concluir ${keys.length} aviso(s)`);
+  const affected = computeAlerts().filter((a) => keys.includes(a.key));
+  const undo = snapshotUndo(`Concluir ${keys.length} item(ns)`);
   state.resolved.push(...keys.filter((k) => !state.resolved.includes(k)));
   saveState();
-  toast(`${keys.length} aviso(s) concluído(s).`, { actionLabel: 'Desfazer', undo, onAction: undo.restore });
-  render();
+  ui.completedToday += keys.length;
+
+  const single = affected.length === 1 ? affected[0] : null;
+  const message = single
+    ? `${single.label} · ${single.process.id} concluído`
+    : `${keys.length} itens concluídos`;
+
+  const finish = () => {
+    render();
+    setStatus(doneLabel(ui.completedToday));
+    toast(message, {
+      actionLabel: 'Desfazer',
+      undo,
+      onAction: () => { undo.restore(); setStatus(''); },
+    });
+  };
+
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const cards = [...document.querySelectorAll('[data-action="resolve-alert"]')]
+    .filter((b) => keys.includes(b.dataset.key))
+    .map((b) => b.closest('.alert'));
+  if (reduced || !cards.length) { finish(); return; }
+  cards.forEach((card) => card.classList.add('is-done'));
+  setTimeout(finish, 190);
 }
 
 function exportBackup() {
@@ -1097,8 +1123,16 @@ document.addEventListener('click', (e) => {
   if (a === 'pay-installment') {
     const p = state.processes.find((x) => x.uid === t.dataset.uid);
     const inst = p?.installments?.find((i) => i.uid === t.dataset.inst);
-    if (inst) { const undo = snapshotUndo('Marcar parcela como paga'); inst.paid = true; saveState(); render();
-      toast('Parcela marcada como paga.', { actionLabel: 'Desfazer', undo, onAction: undo.restore }); }
+    if (inst) {
+      const undo = snapshotUndo('Marcar parcela como paga');
+      inst.paid = true; saveState(); ui.completedToday += 1; render();
+      setStatus(doneLabel(ui.completedToday));
+      toast(`Parcela de ${fmtDate(inst.due)} · ${p.id} marcada como paga`, {
+        actionLabel: 'Desfazer',
+        undo,
+        onAction: () => { undo.restore(); setStatus(''); },
+      });
+    }
     return;
   }
   if (a === 'config-reset') { ui.configDraft = { ...DEFAULT_CONFIG }; render(); return; }

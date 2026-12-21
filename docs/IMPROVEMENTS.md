@@ -65,7 +65,26 @@ A demo é deliberadamente local, então não aplicamos: RLS/policies, Postgres n
 
 Também não houve auditoria com leitor de tela real nem teste em conexão lenta — a validação foi visual, por DOM e por console do navegador.
 
-## 5. Validação realizada
+## 5. Unslop — passada de acabamento
+
+Método aplicado do repositório [heydamir/unslop](https://github.com/heydamir/unslop) (Damir Sokolovsky, @heydamir, CC BY 4.0). Auditoria: **slop leve** — a demo já não tinha gradientes, glows, emoji ou caixas com sombra colorida.
+
+Direção escrita antes das edições:
+- **Produto:** painel para acompanhar prazos de processos administrativos e pagamentos.
+- **Caráter:** calmo, exato, sóbrio.
+- **Mundo:** mesa de trabalho com processos, carimbos e calendário.
+- **Momentos:** a fila de avisos e o calendário — onde a cor carrega significado.
+- **Assinatura:** a régua fina à esquerda de cada aviso, indicando a urgência.
+
+Passas aplicadas:
+- **Espaçamento:** valores normalizados na escala de 4 px (sidebar 24/16, cards 20, alertas 16, tabelas 12/16, janelas 24).
+- **Cor:** sem alteração de paleta; contadores de nav deixaram de ser pílulas vermelhas e viraram texto mono discreto; sem glows.
+- **Ícones:** marks heterogêneos (▦, ◔, R$, ⚙…) removidos; navegação usa um único marcador quadrado; seta do "Mais seções" desenhada em CSS; `✕` trocado por `×`.
+- **Copy:** rótulos uppercase com tracking (eyebrow, cabeçalhos de tabela, "URGENTE") passaram a sentence case.
+- **Tipografia:** pesos 700/800 reduzidos para 500 (600 apenas em destaques pontuais); números com `tabular-nums`.
+- **Movimento:** sem bounce; conclusão de item agora tem saída curta de 180 ms, respeitando `prefers-reduced-motion`.
+
+## 6. Validação realizada
 
 - Servidor local `node server.js` + navegador Chromium em `http://localhost:5173`.
 - Fluxos exercitados: navegação entre as 10 views, conclusão de avisos e desfazer, cadastro de processo FAG, edição/configuração de alertas, calendário, relatório, abertura de detalhes, inclusão de nota fiscal e alternância de tema.

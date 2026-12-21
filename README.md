@@ -86,3 +86,7 @@ Autenticação, Supabase/PostgREST, RLS, sincronização entre dispositivos, e-m
 ## Dados
 
 Todos os processos, números, instituições e valores são inventados. Nada é enviado pela rede. Use **Reiniciar demo** para voltar ao estado inicial.
+
+## Créditos
+
+A passada final de acabamento (espaçamento, cor, tipografia, ícones e copy) segue o método de [unslop](https://github.com/heydamir/unslop), criado por Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), licenciado sob **CC BY 4.0**. Nenhum dado ou funcionalidade foi inventada — apenas a forma foi refinada.
