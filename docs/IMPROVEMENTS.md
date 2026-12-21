@@ -84,7 +84,26 @@ Passas aplicadas:
 - **Tipografia:** pesos 700/800 reduzidos para 500 (600 apenas em destaques pontuais); números com `tabular-nums`.
 - **Movimento:** sem bounce; conclusão de item agora tem saída curta de 180 ms, respeitando `prefers-reduced-motion`.
 
-## 6. Validação realizada
+## 6. Segunda passada — repositórios de otimização e design
+
+Inspecionei (via GitHub/API/docs oficiais) os repositórios catalogados em `~/Downloads/painel-prazos-auditoria/06-github-prior-art.md` e `04-arquitetura-supabase.md`, mais `heydamir/unslop`. Apliquei **apenas padrões compatíveis com JS puro, sem build e sem servidor**:
+
+| Repositório / fonte | Padrão aplicado | Onde |
+|---|---|---|
+| RxDB (EventReduce), web.dev (INP), Supabase docs (initPlan/índices) | `computeAlerts()` memoizado + `alertsByProcess` (Map por `processId`) para `processNext()` em O(1); `q` hoisted em `filteredProcesses()`; `Intl.DateTimeFormat`/`NumberFormat` hoisted em `data.js` | `app.js`, `data.js` |
+| Supabase/arquitetura (debounce não é barreira única) | `flushDraft()` em `visibilitychange`/`pagehide`, além do debounce de 250 ms | `app.js` |
+| shadcn-admin (`bulk-actions.tsx`) | `.bulk-bar` com `role="toolbar"`, região `sr-only` com `aria-live`, `Esc` limpa seleção | `app.js` |
+| shadcn-admin (`theme-switch.tsx`) | Tema `claro → escuro → sistema` com `matchMedia` e `meta[name=theme-color]` | `app.js` |
+| TanStack Table, Tabler, Polaris, Kiranism (`nuqs`) | Ordenação com `aria-sort` no `<th>`, `localeCompare('pt-BR')`, estado de filtros na URL (`replaceState`) e leitura no boot | `app.js`, `styles.css` |
+| shadcn/ui (`dashboard-01`, view-options) | Colunas ocultáveis em Relatórios (`hiddenCols` + checkboxes) | `app.js` |
+| FullCalendar, react-day-picker | `toEvents()` único alimentando grade e lista; visão `Mês | Lista`; tokens `--cal-*` e `data-kind`/`data-modifier` | `app.js`, `styles.css` |
+| OpenContracts (approve/reject por célula) | Prévia de importação com decisão Aceitar/Rejeitar por linha, motivos e CSV de rejeitadas | `app.js`, `amostra-importacao.csv` |
+| Kiranism / shadcn-admin (Cmd+K) | Paleta de comandos com `Ctrl/⌘+K` e dica `<kbd>` no topo | `index.html`, `app.js`, `styles.css` |
+| unslop (tokens/easing) | Fase anterior: escala de 4 px, sentence case, pesos 500/600, marcador único, chevron CSS | `styles.css` |
+
+**Não apliquei, com motivo:** React/TanStack/Radix/Polaris como dependências (exigem build); FullCalendar/Dexie/RxDB/PGlite/Electric (bibliotecas grandes para 42 células e ~15 registros); CRDT/e-mail/RLS/pg_cron (sem backend); drag-and-drop de linhas; `pushState` a cada tecla (polui o histórico); sincronizar os **dados** na URL (cada navegador tem seu `localStorage` — o link reproduz só a consulta).
+
+## 7. Validação realizada
 
 - Servidor local `node server.js` + navegador Chromium em `http://localhost:5173`.
 - Fluxos exercitados: navegação entre as 10 views, conclusão de avisos e desfazer, cadastro de processo FAG, edição/configuração de alertas, calendário, relatório, abertura de detalhes, inclusão de nota fiscal e alternância de tema.

@@ -12,6 +12,19 @@ import {
 const STORAGE_KEY = 'prazos-demo:v1';
 const THEME_KEY = 'prazos-demo:theme';
 
+let themePreference = 'system';
+function themeLabel() {
+  return `Tema: ${themePreference === 'light' ? 'claro' : themePreference === 'dark' ? 'escuro' : 'sistema'}`;
+}
+function applyTheme() {
+  const resolved = themePreference === 'system'
+    ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : themePreference;
+  document.documentElement.dataset.theme = resolved;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0B1426' : '#14213D');
+}
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]));
@@ -71,10 +84,15 @@ const ui = {
   payMonth: todayISO().slice(0, 7),
   configDraft: null,
   completedToday: 0,
+  reportSort: { key: 'id', dir: 1 },
+  hiddenCols: new Set(),
+  pendingImport: null,
+  calView: 'month',
 };
 
 let storageOk = true;
 function saveState() {
+  invalidateAlerts();
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
   catch { storageOk = false; }
 }
@@ -99,7 +117,12 @@ function levelLabel(level) {
   return { late: 'Vencido', today: 'Vence hoje', soon: 'Em alerta', ok: 'No prazo' }[level] || 'No prazo';
 }
 
+let alertsCache = null;
+const alertsByProcess = new Map();
+function invalidateAlerts() { alertsCache = null; alertsByProcess.clear(); }
+
 function computeAlerts() {
+  if (alertsCache) return alertsCache;
   const today = todayISO();
   const cfg = state.config;
   const out = [];
@@ -184,7 +207,12 @@ function computeAlerts() {
     }
   }
 
-  return out.sort((a, b) => (a.delta ?? 9999) - (b.delta ?? 9999) || a.label.localeCompare(b.label));
+  alertsCache = out.sort((a, b) => (a.delta ?? 9999) - (b.delta ?? 9999) || a.label.localeCompare(b.label));
+  for (const a of alertsCache) {
+    if (!alertsByProcess.has(a.processId)) alertsByProcess.set(a.processId, []);
+    alertsByProcess.get(a.processId).push(a);
+  }
+  return alertsCache;
 }
 
 function getPendencies() {
@@ -205,16 +233,16 @@ function getPendencies() {
 }
 
 function processNext(p) {
-  const alerts = computeAlerts().filter((a) => a.processId === p.uid);
+  computeAlerts();
+  const alerts = alertsByProcess.get(p.uid) || [];
   if (!alerts.length) return { text: 'Sem alertas ativos', cls: '' };
   const a = alerts[0];
   return { text: `${a.label} · ${fmtDate(a.date)}`, cls: a.level === 'late' || a.level === 'today' ? 'danger' : 'warning' };
 }
 
 function filteredProcesses() {
-  const today = todayISO();
+  const q = ui.search.trim().toLowerCase();
   return state.processes.filter((p) => {
-    const q = ui.search.trim().toLowerCase();
     if (q && !`${p.id} ${p.subject} ${p.institution}`.toLowerCase().includes(q)) return false;
     if (ui.type !== 'all' && p.flow !== ui.type) return false;
     const hasC = !!p.contract?.has, hasA = !!p.ata?.has;
@@ -274,7 +302,40 @@ function setStatus(msg = '') {
   document.getElementById('statusBar').textContent = msg;
 }
 
+/* Filtros na URL: links compartilháveis e estado preservado no refresh. */
+function applyUrlState() {
+  const p = new URLSearchParams(location.search);
+  ui.search = p.get('q') || '';
+  ui.type = p.get('tipo') || 'all';
+  ui.instrument = p.get('instrumento') || 'all';
+  ui.publication = p.get('publicacao') || 'all';
+  ui.deadline = p.get('prazo') || 'all';
+  ui.from = p.get('de') || '';
+  ui.to = p.get('ate') || '';
+}
+
+function syncFilterUrl() {
+  const p = new URLSearchParams(location.search);
+  const put = (key, value) => {
+    if (value && value !== 'all') p.set(key, value);
+    else p.delete(key);
+  };
+  put('q', ui.search);
+  put('tipo', ui.type);
+  put('instrumento', ui.instrument);
+  put('publicacao', ui.publication);
+  put('prazo', ui.deadline);
+  put('de', ui.from);
+  put('ate', ui.to);
+  const qs = p.toString();
+  const next = location.pathname + (qs ? `?${qs}` : '') + location.hash;
+  if (next !== location.pathname + location.search + location.hash) {
+    history.replaceState(null, '', next);
+  }
+}
+
 function render() {
+  syncFilterUrl();
   renderNav();
   renderHeader();
   const v = document.getElementById('view');
@@ -378,7 +439,9 @@ function viewAvisos() {
         <h3 class="alert-group-title">${esc(g.label)} <span class="tag">${g.list.length}</span></h3>
         <div class="alert-list">${g.list.map((a) => alertCard(a)).join('')}</div>
       </section>`).join('') + `
-      ${ui.selected.size ? `<div class="bulk-bar"><span>${ui.selected.size} selecionado(s)</span>
+      ${ui.selected.size ? `<div class="bulk-bar" role="toolbar" aria-label="Ações em lote para ${ui.selected.size} avisos selecionados" tabindex="-1">
+        <p class="sr-only" role="status" aria-live="polite">${ui.selected.size} aviso(s) selecionado(s). Barra de ações disponível.</p>
+        <span>${ui.selected.size} selecionado(s)</span>
         <button class="btn btn-sm" data-action="select-all" data-mode="clear">Limpar seleção</button>
         <button class="btn btn-sm btn-primary" data-action="bulk-resolve">Concluir selecionados</button></div>` : ''}
       <button class="btn btn-sm" data-action="select-all" data-mode="all" style="margin-top:14px">Selecionar todos os avisos exibidos</button>`
@@ -531,12 +594,7 @@ function viewRenovacoes() {
   `;
 }
 
-function viewCalendario() {
-  const [y, m] = ui.calMonth.split('-').map(Number);
-  const first = new Date(y, m - 1, 1);
-  const startOffset = (first.getDay() + 6) % 7;
-  const start = new Date(y, m - 1, 1 - startOffset);
-  const today = todayISO();
+function toEvents() {
   const events = new Map();
   const add = (date, kind, text, processUid) => {
     if (!date) return;
@@ -554,39 +612,59 @@ function viewCalendario() {
       add(inv.due || (inv.released ? addDays(inv.released, state.config.sectiPayment) : ''), 'nf', `PG NF ${inv.number}`, p.uid);
     }
   }
+  return events;
+}
+
+function viewCalendario() {
+  const [y, m] = ui.calMonth.split('-').map(Number);
+  const first = new Date(y, m - 1, 1);
+  const startOffset = (first.getDay() + 6) % 7;
+  const start = new Date(y, m - 1, 1 - startOffset);
+  const today = todayISO();
+  const events = toEvents();
   const label = first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
   const cells = Array.from({ length: 42 }, (_, idx) => {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + idx, 12);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const outside = d.getMonth() !== m - 1;
-    return `<div class="calendar-day ${outside ? 'outside' : ''} ${key === today ? 'today' : ''}">
+    const modifier = outside ? 'outside' : key === today ? 'today' : '';
+    return `<div class="calendar-day ${modifier}" data-modifier="${modifier}">
       <div class="day-number">${d.getDate()}</div>
-      ${(events.get(key) || []).slice(0, 3).map((e) => `<button class="cal-event ${e.kind}" data-action="open-process" data-uid="${e.uid}" title="${esc(e.text)}" aria-label="Abrir processo ${esc(e.text)} em ${esc(fmtDate(key))}">${esc(e.text)}</button>`).join('')}
+      ${(events.get(key) || []).slice(0, 3).map((e) => `<button class="cal-event ${e.kind}" data-kind="${e.kind}" data-action="open-process" data-uid="${e.uid}" title="${esc(e.text)}" aria-label="Abrir processo ${esc(e.text)} em ${esc(fmtDate(key))}">${esc(e.text)}</button>`).join('')}
       ${(events.get(key) || []).length > 3 ? `<span class="table-hint">+${events.get(key).length - 3}</span>` : ''}
     </div>`;
   }).join('');
-  const upcoming = [...events.entries()].filter(([d]) => d >= today).sort((a, b) => a[0].localeCompare(b[0])).slice(0, 8);
+  const upcoming = [...events.entries()].filter(([d]) => d >= today).sort((a, b) => a[0].localeCompare(b[0])).slice(0, ui.calView === 'list' ? 40 : 8);
   return `
     <section class="section-head">
       <div><h2>Vencimentos</h2><p>Pagamentos, contratos, atas, PNCP e notas fiscais.</p></div>
-      <div class="month-nav">
-        <button class="btn btn-sm" data-action="cal-month" data-delta="-1" aria-label="Mês anterior">‹</button>
-        <strong>${esc(label)}</strong>
-        <button class="btn btn-sm" data-action="cal-month" data-delta="1" aria-label="Próximo mês">›</button>
+      <div class="toolbar">
+        <div class="month-nav">
+          <button class="btn btn-sm" data-action="cal-month" data-delta="-1" aria-label="Mês anterior">‹</button>
+          <strong>${esc(label)}</strong>
+          <button class="btn btn-sm" data-action="cal-month" data-delta="1" aria-label="Próximo mês">›</button>
+        </div>
+        <div class="month-nav" role="group" aria-label="Visão do calendário">
+          <button class="btn btn-sm ${ui.calView === 'month' ? 'btn-primary' : ''}" data-action="cal-view" data-view="month">Mês</button>
+          <button class="btn btn-sm ${ui.calView === 'list' ? 'btn-primary' : ''}" data-action="cal-view" data-view="list">Lista</button>
+        </div>
       </div>
     </section>
-    <div class="calendar-legend" aria-label="Legenda">
-      <span class="cal-key pay">PG · Pagamento</span><span class="cal-key ren">CT · Contrato</span>
-      <span class="cal-key ata">ATA · Ata</span><span class="cal-key pncp">PNCP · Publicação</span>
-      <span class="cal-key nf">NF · Nota fiscal</span>
+    <div class="calendar">
+      <div class="calendar-legend" aria-label="Legenda">
+        <span class="cal-key pay">PG · Pagamento</span><span class="cal-key ren">CT · Contrato</span>
+        <span class="cal-key ata">ATA · Ata</span><span class="cal-key pncp">PNCP · Publicação</span>
+        <span class="cal-key nf">NF · Nota fiscal</span>
+      </div>
+      ${ui.calView === 'month' ? `
+        <div class="weekdays" aria-hidden="true"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span></div>
+        <div class="calendar-grid">${cells}</div>` : ''}
+      <section class="section-head"><div><h2>${ui.calView === 'list' ? 'Eventos' : 'Próximos eventos'}</h2><p>Agenda contínua, além do mês exibido.</p></div></section>
+      ${upcoming.length ? `<div class="table-wrap"><table><caption>Próximos eventos</caption>
+        <thead><tr><th scope="col">Data</th><th scope="col">Tipo</th><th scope="col">Evento</th></tr></thead>
+        <tbody>${upcoming.map(([d, list]) => list.map((e) => `<tr><td>${esc(fmtDate(d))}</td><td><span class="cal-key ${e.kind}">${esc(e.text.split(' ')[0])}</span></td><td><button class="btn btn-sm btn-quiet" data-action="open-process" data-uid="${e.uid}">${esc(e.text)}</button></td></tr>`).join('')).join('')}</tbody>
+      </table></div>` : '<div class="empty"><h3>Sem eventos futuros</h3></div>'}
     </div>
-    <div class="weekdays" aria-hidden="true"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span></div>
-    <div class="calendar-grid">${cells}</div>
-    <section class="section-head"><div><h2>Próximos eventos</h2><p>Agenda contínua, além do mês exibido.</p></div></section>
-    ${upcoming.length ? `<div class="table-wrap"><table><caption>Próximos eventos</caption>
-      <thead><tr><th scope="col">Data</th><th scope="col">Tipo</th><th scope="col">Evento</th></tr></thead>
-      <tbody>${upcoming.map(([d, list]) => list.map((e) => `<tr><td>${esc(fmtDate(d))}</td><td><span class="cal-key ${e.kind}">${esc(e.text.split(' ')[0])}</span></td><td><button class="btn btn-sm btn-quiet" data-action="open-process" data-uid="${e.uid}">${esc(e.text)}</button></td></tr>`).join('')).join('')}</tbody>
-    </table></div>` : '<div class="empty"><h3>Sem eventos futuros</h3></div>'}
   `;
 }
 
@@ -604,6 +682,7 @@ function viewPendencias() {
 function viewRelatorios() {
   const all = filteredProcesses();
   const headers = [['id', 'Processo'], ['subject', 'Assunto'], ['institution', 'Instituição'], ['flow', 'Fluxo'], ['contractNumber', 'Contrato'], ['contractEnd', 'Fim contrato'], ['ataNumber', 'Ata'], ['ataEnd', 'Fim ata'], ['pub', 'Publicação PNCP'], ['next', 'Próximo prazo']];
+  const visible = headers.filter(([k]) => !ui.hiddenCols.has(k));
   const rows = all.map((p) => ({
     id: p.id, subject: p.subject, institution: p.institution, flow: p.flow,
     contractNumber: p.contract?.number || '', contractEnd: fmtDate(p.contract?.end),
@@ -611,6 +690,8 @@ function viewRelatorios() {
     pub: p.contract?.pubEnd ? fmtDate(p.contract.pubEnd) : p.ata?.pubEnd ? fmtDate(p.ata.pubEnd) : '',
     next: processNext(p).text,
   }));
+  const sort = ui.reportSort;
+  rows.sort((a, b) => String(a[sort.key] ?? '').localeCompare(String(b[sort.key] ?? ''), 'pt-BR', { numeric: true, sensitivity: 'base' }) * sort.dir);
   return `
     <section class="section-head">
       <div><h2>Relatório gerencial</h2><p>Utiliza os mesmos filtros da tela de Processos (${all.length} registro(s)).</p></div>
@@ -619,10 +700,19 @@ function viewRelatorios() {
         <button class="btn btn-primary" data-action="report-print">Imprimir / salvar PDF</button>
       </div>
     </section>
+    <details class="card" style="margin-bottom:12px">
+      <summary class="btn btn-quiet">Colunas (${visible.length}/${headers.length})</summary>
+      <div class="filters-grid" style="margin-top:12px">
+        ${headers.map(([k, l]) => `<label class="checkline"><input type="checkbox" data-action="toggle-col" data-key="${k}" ${ui.hiddenCols.has(k) ? '' : 'checked'}> ${esc(l)}</label>`).join('')}
+      </div>
+    </details>
     <div class="table-wrap"><table><caption>Relatório de processos — ${rows.length} linha(s)</caption>
-      <thead><tr>${headers.map(([, l]) => `<th scope="col">${esc(l)}</th>`).join('')}</tr></thead>
-      <tbody>${rows.length ? rows.map((r) => `<tr>${headers.map(([k]) => `<td>${esc(r[k])}</td>`).join('')}</tr>`).join('')
-        : `<tr><td colspan="${headers.length}">Nenhum processo com os filtros atuais.</td></tr>`}</tbody>
+      <thead><tr>${visible.map(([k, l]) => {
+        const state = sort.key === k ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none';
+        return `<th scope="col" aria-sort="${state}"><button class="btn btn-sm btn-quiet" data-action="sort-report" data-key="${k}">${esc(l)} <span aria-hidden="true">${state === 'ascending' ? '↑' : state === 'descending' ? '↓' : '↕'}</span></button></th>`;
+      }).join('')}</tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>${visible.map(([k]) => `<td>${esc(r[k])}</td>`).join('')}</tr>`).join('')
+        : `<tr><td colspan="${visible.length}">Nenhum processo com os filtros atuais.</td></tr>`}</tbody>
     </table></div>
     <p class="table-hint">Todos os registros filtrados são exibidos — sem limite silencioso de linhas.</p>
   `;
@@ -645,11 +735,14 @@ function viewRascunhos() {
 }
 
 function configImpact(draft) {
+  invalidateAlerts();
   const base = computeAlerts().length;
   const original = state.config;
   state.config = draft;
+  invalidateAlerts();
   const changed = computeAlerts().length;
   state.config = original;
+  invalidateAlerts();
   return { base, changed };
 }
 
@@ -728,6 +821,37 @@ function openConfirm({ title, message, confirmLabel = 'Confirmar', danger = fals
 
 const doneLabel = (n) => `${n} item${n === 1 ? '' : 's'} concluído${n === 1 ? '' : 's'} nesta sessão`;
 
+function openCommandPalette() {
+  const commands = NAV.map((n) => ({ label: n.label, view: n.id }));
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-backdrop" data-action="modal-backdrop">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cmdTitle" style="max-width:520px">
+        <div class="modal-head"><div><h2 id="cmdTitle">Ir para</h2>
+          <p class="help">Busque uma seção do painel.</p></div>
+          <button class="btn" data-action="close-modal" aria-label="Fechar">×</button></div>
+        <input id="cmdInput" type="search" placeholder="Buscar seção" aria-label="Buscar seção" autocomplete="off">
+        <div id="cmdList" class="nav" style="margin-top:12px"></div>
+      </div>
+    </div>`;
+  const input = document.getElementById('cmdInput');
+  const list = document.getElementById('cmdList');
+  const draw = (query = '') => {
+    const q = query.trim().toLowerCase();
+    const items = commands.filter((c) => c.label.toLowerCase().includes(q));
+    list.innerHTML = items.length
+      ? items.map((c) => `<button type="button" data-action="cmd-go" data-view="${c.view}">
+          <span class="mark" aria-hidden="true"></span><span>${esc(c.label)}</span></button>`).join('')
+      : '<p class="help">Nenhuma seção encontrada.</p>';
+  };
+  draw();
+  input.addEventListener('input', () => draw(input.value));
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); list.querySelector('button')?.click(); }
+  });
+  document.body.style.overflow = 'hidden';
+  input.focus();
+}
+
 function toast(message, opts = {}) {
   const root = document.getElementById('toastRoot');
   const id = uid();
@@ -750,6 +874,17 @@ function toast(message, opts = {}) {
     clearTimeout(timer); remove(); opts.onAction?.();
   });
 }
+
+function flushDraft() {
+  if (!draftTimer) return;
+  clearTimeout(draftTimer);
+  draftTimer = null;
+  saveState();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushDraft();
+});
+window.addEventListener('pagehide', flushDraft);
 
 function snapshotUndo(label) {
   const snapshot = JSON.stringify(state);
@@ -931,6 +1066,37 @@ function openInvoiceModal(puid) {
   document.getElementById('nfForm').elements.number.focus();
 }
 
+function openImportPreview() {
+  const preview = ui.pendingImport;
+  if (!preview) return;
+  const accepted = preview.rows.filter((r) => r.decision === 'accept').length;
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-backdrop" data-action="modal-backdrop">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importTitle" style="max-width:760px">
+        <div class="modal-head"><div><h2 id="importTitle">Conferir importação</h2>
+          <p class="help">${esc(preview.name)} · ${preview.rows.length} linha(s) · ${accepted} aceita(s). Decida linha por linha.</p></div>
+          <button class="btn" data-action="close-modal" aria-label="Fechar">×</button></div>
+        <div class="table-wrap"><table><caption>Prévia da importação</caption>
+          <thead><tr><th scope="col">#</th><th scope="col">Dados lidos</th><th scope="col">Problemas</th><th scope="col">Decisão</th></tr></thead>
+          <tbody>${preview.rows.map((r) => `<tr>
+            <td>${r.i}</td><td>${esc(r.raw.id || '—')} · ${esc(r.raw.subject || '—')}</td>
+            <td>${r.issues.length ? esc(r.issues.join(', ')) : '—'}</td>
+            <td><select data-action="import-decision" data-row="${r.i}" aria-label="Decisão da linha ${r.i}">
+              <option value="accept" ${r.decision === 'accept' ? 'selected' : ''}>Aceitar</option>
+              <option value="reject" ${r.decision === 'reject' ? 'selected' : ''}>Rejeitar</option>
+            </select></td></tr>`).join('')}</tbody>
+        </table></div>
+        <div class="modal-actions">
+          <button class="btn" data-action="close-modal">Cancelar</button>
+          <button class="btn" data-action="download-rejected">Baixar rejeitadas (CSV)</button>
+          <button class="btn btn-primary" data-action="confirm-import">Importar aceitas</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.style.overflow = 'hidden';
+  document.querySelector('.modal [data-action="close-modal"]')?.focus();
+}
+
 /* ---------------- Ações ---------------- */
 
 function resolveKeys(keys) {
@@ -1029,25 +1195,19 @@ function importSpreadsheet(file) {
         return { id: c[iId], subject: c[iSub], institution: c[iInst] || '', flow: c[iFlow] || 'FAG' };
       });
     }
-    const valid = rows.filter((r) => /^\d{1,6}\/\d{4}$/.test(String(r.id || '').trim()) && String(r.subject || '').trim());
-    const rejected = rows.length - valid.length;
-    if (!valid.length) { toast('Nenhuma linha válida encontrada.'); return; }
-    openConfirm({
-      title: 'Conferir importação',
-      message: `${valid.length} registro(s) válido(s); ${rejected} rejeitado(s). Os registros serão adicionados sem apagar os atuais.`,
-      confirmLabel: 'Importar registros',
-      onConfirm: () => {
-        const undo = snapshotUndo('Importar planilha');
-        for (const r of valid) {
-          state.processes.push(processFromForm({
-            id: String(r.id).trim(), subject: String(r.subject).trim(), institution: r.institution || 'Instituição fictícia',
-            hasContract: false, hasAta: false, hasPayment: false,
-          }, r.flow === 'SECTI' ? 'SECTI' : 'FAG'));
-        }
-        saveState(); render();
-        toast(`${valid.length} processo(s) importado(s).`, { actionLabel: 'Desfazer', undo, onAction: undo.restore });
-      },
-    });
+    if (!rows.length) { toast('Nenhuma linha encontrada no arquivo.'); return; }
+    ui.pendingImport = {
+      name: file.name,
+      rows: rows.map((r, i) => {
+        const issues = [];
+        const id = String(r.id || '').trim();
+        if (!/^\d{1,6}\/\d{4}$/.test(id)) issues.push('ID inválido');
+        if (!String(r.subject || '').trim()) issues.push('Assunto vazio');
+        if (state.processes.some((p) => p.id === id)) issues.push('ID já existe');
+        return { i: i + 1, raw: r, issues, decision: issues.length ? 'reject' : 'accept' };
+      }),
+    };
+    openImportPreview();
   });
 }
 
@@ -1061,9 +1221,11 @@ document.addEventListener('click', (e) => {
   if (a === 'nav') { setView(t.dataset.view); return; }
   if (a === 'toggle-more') { ui.showMore = !ui.showMore; renderNav(); return; }
   if (a === 'toggle-theme') {
-    const cur = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = cur;
-    try { localStorage.setItem(THEME_KEY, cur); } catch {}
+    const cur = themePreference;
+    themePreference = cur === 'light' ? 'dark' : cur === 'dark' ? 'system' : 'light';
+    applyTheme();
+    try { localStorage.setItem(THEME_KEY, themePreference); } catch {}
+    t.textContent = themeLabel();
     return;
   }
   if (a === 'export-backup') { exportBackup(); return; }
@@ -1079,6 +1241,15 @@ document.addEventListener('click', (e) => {
     ui.search = ''; ui.type = ui.instrument = ui.publication = ui.deadline = 'all'; ui.from = ui.to = ''; render(); return;
   }
   if (a === 'load-more') { ui.limit += 25; render(); return; }
+  if (a === 'sort-report') {
+    const key = t.dataset.key;
+    ui.reportSort = ui.reportSort.key === key
+      ? { key, dir: ui.reportSort.dir * -1 }
+      : { key, dir: 1 };
+    render(); return;
+  }
+  if (a === 'open-command') { openCommandPalette(); return; }
+  if (a === 'cmd-go') { closeModal(); setView(t.dataset.view); return; }
   if (a === 'open-new') { openProcessModal(); return; }
   if (a === 'choose-flow') { openProcessModal(null, t.dataset.flow); return; }
   if (a === 'open-process') { openDrawer(t.dataset.uid); return; }
@@ -1115,6 +1286,7 @@ document.addEventListener('click', (e) => {
     const d = new Date(y, m - 1 + Number(t.dataset.delta), 1);
     ui.payMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; render(); return;
   }
+  if (a === 'cal-view') { ui.calView = t.dataset.view; render(); return; }
   if (a === 'cal-month') {
     const [y, m] = ui.calMonth.split('-').map(Number);
     const d = new Date(y, m - 1 + Number(t.dataset.delta), 1);
@@ -1151,11 +1323,48 @@ document.addEventListener('click', (e) => {
   if (a === 'resume-draft') { const d = state.drafts[t.dataset.key]; openProcessModal(null, d?.flow || 'FAG', t.dataset.key); return; }
   if (a === 'discard-draft') { delete state.drafts[t.dataset.key]; saveState(); render(); toast('Rascunho descartado.'); return; }
   if (a === 'import-processes') { document.getElementById('importFile')?.click(); return; }
+  if (a === 'download-rejected') {
+    const rows = (ui.pendingImport?.rows || []).filter((r) => r.decision === 'reject');
+    if (!rows.length) { toast('Nenhuma linha rejeitada.'); return; }
+    const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    const csv = ['linha;dados;motivos', ...rows.map((r) => `${r.i};${q(JSON.stringify(r.raw))};${q(r.issues.join(', '))}`)].join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = 'linhas-rejeitadas.csv'; link.click();
+    URL.revokeObjectURL(url);
+    return;
+  }
+  if (a === 'confirm-import') {
+    const rows = (ui.pendingImport?.rows || []).filter((r) => r.decision === 'accept');
+    if (!rows.length) { toast('Nenhuma linha aceita.'); return; }
+    const undo = snapshotUndo('Importar planilha');
+    for (const r of rows) {
+      state.processes.push(processFromForm({
+        id: String(r.raw.id).trim(), subject: String(r.raw.subject).trim(),
+        institution: r.raw.institution || 'Instituição fictícia',
+        hasContract: false, hasAta: false, hasPayment: false,
+      }, r.raw.flow === 'SECTI' ? 'SECTI' : 'FAG'));
+    }
+    ui.pendingImport = null;
+    closeModal(); saveState(); render();
+    toast(`${rows.length} processo(s) importado(s).`, { actionLabel: 'Desfazer', undo, onAction: undo.restore });
+    return;
+  }
 });
 
 document.addEventListener('change', (e) => {
   const t = e.target;
   const a = t.dataset.action;
+  if (a === 'toggle-col') {
+    if (t.checked) ui.hiddenCols.delete(t.dataset.key);
+    else ui.hiddenCols.add(t.dataset.key);
+    render(); return;
+  }
+  if (a === 'import-decision') {
+    if (ui.pendingImport) ui.pendingImport.rows[Number(t.dataset.row) - 1].decision = t.value;
+    return;
+  }
   if (a === 'filter-kind') { ui.avisoKind = t.value; render(); return; }
   if (a === 'filter') { ui[t.dataset.key] = t.value; render(); return; }
   if (a === 'select-alert') {
@@ -1171,6 +1380,7 @@ document.addEventListener('change', (e) => {
 });
 
 let searchTimer;
+let draftTimer;
 document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.dataset.action === 'search') {
@@ -1180,7 +1390,8 @@ document.addEventListener('input', (e) => {
   if (t.id === 'processForm') {
     const draftKey = currentEditUid ? `edit:${currentEditUid}` : 'new';
     state.drafts[draftKey] = { ...collectForm(), flow: t.querySelector('[name="orderNumber"]') ? 'SECTI' : (document.querySelector('.modal .help')?.textContent.includes('SECTI') ? 'SECTI' : 'FAG'), savedAt: todayISO() };
-    saveState();
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveState, 250);
   }
 });
 
@@ -1238,9 +1449,13 @@ function handleInvoiceSubmit(e) {
 }
 
 document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault(); openCommandPalette(); return;
+  }
   if (e.key === 'Escape') {
     if (document.getElementById('modalRoot').innerHTML) { closeModal(); return; }
     if (document.getElementById('drawerRoot').innerHTML) { closeDrawer(); return; }
+    if (ui.selected.size) { ui.selected.clear(); render(); return; }
   }
   const modal = document.querySelector('.modal');
   if (modal) trapFocus(modal, e);
@@ -1250,9 +1465,10 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------------- Boot ---------------- */
 
-try {
-  const savedTheme = localStorage.getItem(THEME_KEY);
-  if (savedTheme) document.documentElement.dataset.theme = savedTheme;
-} catch {}
+try { themePreference = localStorage.getItem(THEME_KEY) || 'system'; } catch {}
+applyTheme();
+const themeBtn = document.querySelector('[data-action="toggle-theme"]');
+if (themeBtn) themeBtn.textContent = themeLabel();
 
+applyUrlState();
 render();

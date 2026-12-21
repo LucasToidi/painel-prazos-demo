@@ -38,21 +38,24 @@ export function diffDays(fromISO, toISO) {
   return Math.round((b - a) / 86400000);
 }
 
+const dateFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const monthFmt = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
+const moneyFmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
 export function fmtDate(s) {
   const d = parseISO(s);
   if (!d) return '—';
-  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return dateFmt.format(d);
 }
 
 export function fmtMonthYear(s) {
   const d = parseISO(s);
   if (!d) return '—';
-  return d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return monthFmt.format(d);
 }
 
 export function fmtMoney(v) {
-  const n = Number(v || 0);
-  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  return moneyFmt.format(Number(v || 0));
 }
 
 const T = todayISO();

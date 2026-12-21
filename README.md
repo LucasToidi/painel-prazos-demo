@@ -17,8 +17,9 @@ Versão **demo**, independente e autocontida do sistema de acompanhamento de pra
 - **Calendário** mensal com legenda por tipo e prefixo textual (`PG`, `CT`, `ATA`, `PNCP`, `NF`), além de agenda contínua de próximos eventos.
 - **Renovações**, **Pendências**, **Rascunhos** e **Configuração de alertas** com prévia de impacto antes de salvar.
 - **Relatórios** usando os mesmos filtros da tela de Processos, com exportação CSV e impressão/PDF via CSS `@media print`.
-- **Backup/importação JSON** com preview de novos registros e duplicatas, e desfazer após importar.
-- **Tema claro/escuro** por tokens semânticos, respeitando `prefers-reduced-motion`.
+- **Backup/importação JSON e CSV** com prévia linha a linha (Aceitar/Rejeitar), motivos por linha e CSV de rejeitadas — use `amostra-importacao.csv` como exemplo.
+- **Filtros compartilháveis na URL**, ordenação com `aria-sort`, colunas ocultáveis no relatório e paleta de comandos `Ctrl/⌘+K`.
+- **Tema claro/escuro/sistema** por tokens semânticos, com `meta theme-color` sincronizado e `prefers-reduced-motion`.
 
 As regras de negócio implementadas incluem: antecedência configurável para pagamento, renovação de contrato, fim de ata, emissão de nota fiscal (5 dias antes da medição) e pagamento SECTI (após liberação contábil).
 
