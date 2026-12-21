@@ -90,5 +90,8 @@ assert.match(js, /beforeunload/, 'avisar antes de sair com rascunho pendente');
 assert.match(js, /popstate/, 'Voltar/Avançar deve restaurar o estado');
 assert.match(js, /spellcheck="false"/, 'identificadores devem desativar corretor');
 assert.match(js, /document\.title =/, 'título deve refletir a view atual');
+assert.match(js, /closest\('\.alert, \.featured-alert'\)/, 'Concluir deve funcionar também na capa da fila');
+assert.match(js, /is-filling/, 'botões de conclusão devem ter feedback de preenchimento');
+assert.match(css, /\.btn\.is-filling \.fill/, 'feedback de preenchimento deve existir no CSS');
 
 console.log('demo.test.mjs: OK');

@@ -1153,7 +1153,7 @@ function resolveKeys(keys) {
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const cards = [...document.querySelectorAll('[data-action="resolve-alert"]')]
     .filter((b) => keys.includes(b.dataset.key))
-    .map((b) => b.closest('.alert'));
+    .map((b) => b.closest('.alert, .featured-alert'));
   if (reduced || !cards.length) { finish(); return; }
   cards.forEach((card) => card.classList.add('is-done'));
   setTimeout(finish, 190);
@@ -1299,7 +1299,7 @@ document.addEventListener('click', (e) => {
     } });
     return;
   }
-  if (a === 'resolve-alert') { resolveKeys([t.dataset.key]); return; }
+  if (a === 'resolve-alert') { fillButton(t, () => resolveKeys([t.dataset.key])); return; }
   if (a === 'select-alert') { return; }
   if (a === 'select-all') {
     const all = computeAlerts().filter((x) => ui.avisoKind === 'all' || x.kind === ui.avisoKind);
@@ -1324,13 +1324,15 @@ document.addEventListener('click', (e) => {
     const p = state.processes.find((x) => x.uid === t.dataset.uid);
     const inst = p?.installments?.find((i) => i.uid === t.dataset.inst);
     if (inst) {
-      const undo = snapshotUndo('Marcar parcela como paga');
-      inst.paid = true; saveState(); ui.completedToday += 1; render();
-      setStatus(doneLabel(ui.completedToday));
-      toast(`Parcela de ${fmtDate(inst.due)} · ${p.id} marcada como paga`, {
-        actionLabel: 'Desfazer',
-        undo,
-        onAction: () => { undo.restore(); setStatus(''); },
+      fillButton(t, () => {
+        const undo = snapshotUndo('Marcar parcela como paga');
+        inst.paid = true; saveState(); ui.completedToday += 1; render();
+        setStatus(doneLabel(ui.completedToday));
+        toast(`Parcela de ${fmtDate(inst.due)} · ${p.id} marcada como paga`, {
+          actionLabel: 'Desfazer',
+          undo,
+          onAction: () => { undo.restore(); setStatus(''); },
+        });
       });
     }
     return;
@@ -1429,6 +1431,25 @@ function shake(el) {
   void el.offsetWidth;
   el.classList.add('field-shake');
   el.addEventListener('animationend', () => el.classList.remove('field-shake'), { once: true });
+}
+
+function fillButton(btn, done) {
+  if (!btn || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+  const fill = document.createElement('span');
+  fill.className = 'fill';
+  fill.setAttribute('aria-hidden', 'true');
+  btn.appendChild(fill);
+  void btn.offsetWidth;
+  btn.classList.add('is-filling');
+  let finished = false;
+  const complete = () => {
+    if (finished) return;
+    finished = true;
+    btn.classList.remove('is-filling');
+    done();
+  };
+  btn.addEventListener('transitionend', complete, { once: true });
+  setTimeout(complete, 320);
 }
 
 function handleProcessSubmit(e) {

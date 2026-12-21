@@ -258,6 +258,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ---------- Buttons ---------- */
 .btn {
+  position: relative; overflow: hidden;
   min-height: 40px; padding: 8px 16px;
   border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
   background: var(--surface); color: var(--text);
@@ -267,6 +268,16 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover { background: var(--surface-2); border-color: var(--primary); }
 }
+.btn .fill {
+  position: absolute; inset: 0; pointer-events: none;
+  background: var(--success);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 220ms var(--ease-out);
+}
+.btn.is-filling { color: #fff; border-color: var(--success); }
+.btn.is-filling .fill { clip-path: inset(0 0 0 0); }
+.featured-alert.is-done { opacity: 0; transform: translateX(8px) scale(.97); }
+
 .btn:active,
 .nav button:active,
 .choice:active,
