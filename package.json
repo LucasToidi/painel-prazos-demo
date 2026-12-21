@@ -1,0 +1,14 @@
+{
+  "name": "painel-prazos-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Demonstração local e no GitHub Pages de um painel de gestão de prazos, com dados fictícios.",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

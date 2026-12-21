@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Demonstração de um painel de gestão de prazos contratuais, pagamentos e notas fiscais. Dados fictícios.">
+  <meta name="theme-color" content="#14213D">
+  <title>Painel de Prazos — Demonstração</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="demo-banner" role="note">
+    <strong>Demonstração</strong> · dados fictícios · tudo fica apenas neste navegador
+  </div>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span class="brand-text"><b>Painel de Prazos</b><small>Controle de avisos · demo</small></span>
+      </div>
+
+      <nav class="nav" id="nav" aria-label="Navegação principal"></nav>
+
+      <button class="more-toggle" id="moreToggle" data-action="toggle-more" aria-expanded="false" aria-controls="navMore">
+        <span>Mais seções</span><span class="chev" aria-hidden="true">⌄</span>
+      </button>
+      <nav class="nav nav-more" id="navMore" aria-label="Outras seções" hidden></nav>
+
+      <div class="sidebar-foot">
+        <span class="dot" aria-hidden="true"></span>
+        <span>Versão local · sem servidor</span>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-title">
+          <p class="eyebrow" id="eyebrow">Workspace</p>
+          <h1 id="pageTitle">Visão geral</h1>
+          <p class="subtitle" id="pageSub">O que precisa da sua atenção hoje.</p>
+        </div>
+        <div class="top-actions">
+          <button class="btn btn-quiet" data-action="toggle-theme" aria-label="Alternar tema claro e escuro">Tema</button>
+          <button class="btn btn-quiet" data-action="export-backup">Exportar backup</button>
+          <button class="btn btn-quiet" data-action="import-backup">Importar backup</button>
+          <button class="btn btn-quiet" data-action="reset-demo">Reiniciar demo</button>
+          <input type="file" id="backupFile" accept=".json,application/json" hidden>
+        </div>
+      </header>
+
+      <div class="status-bar" id="statusBar" role="status" aria-live="polite" aria-atomic="true"></div>
+      <main id="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <nav class="mobile-bar" id="mobileBar" aria-label="Navegação mobile"></nav>
+  <div class="toast-root" id="toastRoot" role="region" aria-label="Notificações"></div>
+  <div id="modalRoot"></div>
+  <div id="drawerRoot"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
