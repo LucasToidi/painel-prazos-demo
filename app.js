@@ -361,7 +361,12 @@ function setView(id) {
   ui.selected.clear();
   if (id === 'alertas') ui.configDraft = { ...state.config };
   render();
-  document.getElementById('view').focus?.();
+  const view = document.getElementById('view');
+  view.classList.remove('is-entering');
+  void view.offsetWidth;
+  view.classList.add('is-entering');
+  setTimeout(() => view.classList.remove('is-entering'), 260);
+  view.focus?.();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
@@ -889,7 +894,15 @@ function toast(message, opts = {}) {
     undoStack.push(opts.undo);
     pendingUndo = id;
   }
-  const remove = () => { el.remove(); if (pendingUndo === id) pendingUndo = null; };
+  const remove = () => {
+    if (pendingUndo === id) pendingUndo = null;
+    if (el.dataset.leaving) return;
+    el.dataset.leaving = 'true';
+    el.classList.add('is-leaving');
+    const finish = () => el.remove();
+    el.addEventListener('transitionend', finish, { once: true });
+    setTimeout(finish, 240);
+  };
   el.querySelector('[data-action="toast-close"]').addEventListener('click', remove);
   const ttl = opts.actionLabel ? 30000 : 5000;
   const timer = setTimeout(remove, ttl);
@@ -1156,7 +1169,7 @@ function resolveKeys(keys) {
     .map((b) => b.closest('.alert, .featured-alert'));
   if (reduced || !cards.length) { finish(); return; }
   cards.forEach((card) => card.classList.add('is-done'));
-  setTimeout(finish, 190);
+  setTimeout(finish, 220);
 }
 
 function exportBackup() {
@@ -1445,10 +1458,16 @@ function fillButton(btn, done) {
   const complete = () => {
     if (finished) return;
     finished = true;
-    btn.classList.remove('is-filling');
-    done();
+    btn.removeEventListener('transitionend', complete);
+    btn.setAttribute('data-filled', 'true');
+    const check = document.createElement('span');
+    check.className = 'fill-check';
+    check.textContent = '✓';
+    check.setAttribute('aria-hidden', 'true');
+    btn.appendChild(check);
+    setTimeout(done, 200);
   };
-  btn.addEventListener('transitionend', complete, { once: true });
+  btn.addEventListener('transitionend', complete);
   setTimeout(complete, 320);
 }
 

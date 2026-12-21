@@ -93,5 +93,7 @@ assert.match(js, /document\.title =/, 'título deve refletir a view atual');
 assert.match(js, /closest\('\.alert, \.featured-alert'\)/, 'Concluir deve funcionar também na capa da fila');
 assert.match(js, /is-filling/, 'botões de conclusão devem ter feedback de preenchimento');
 assert.match(css, /\.btn\.is-filling \.fill/, 'feedback de preenchimento deve existir no CSS');
+assert.match(js, /data-filled/, 'botão deve ter etapa de confirmação após preencher');
+assert.match(js, /is-leaving/, 'toast deve ter animação de saída');
 
 console.log('demo.test.mjs: OK');
