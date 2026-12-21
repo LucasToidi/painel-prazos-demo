@@ -538,20 +538,20 @@ function viewCalendario() {
   const start = new Date(y, m - 1, 1 - startOffset);
   const today = todayISO();
   const events = new Map();
-  const add = (date, kind, text) => {
+  const add = (date, kind, text, processUid) => {
     if (!date) return;
     if (!events.has(date)) events.set(date, []);
-    events.get(date).push({ kind, text });
+    events.get(date).push({ kind, text, uid: processUid });
   };
   for (const p of state.processes) {
-    for (const i of p.installments || []) if (!i.paid) add(i.due, 'pay', `PG ${p.id}`);
-    if (p.contract?.has) add(p.contract.end, 'ren', `CT ${p.id}`);
-    if (p.ata?.has) add(p.ata.end, 'ata', `ATA ${p.id}`);
-    if (p.contract?.pubEnd) add(p.contract.pubEnd, 'pncp', `PNCP ${p.id}`);
-    if (p.ata?.pubEnd) add(p.ata.pubEnd, 'pncp', `PNCP ${p.id}`);
+    for (const i of p.installments || []) if (!i.paid) add(i.due, 'pay', `PG ${p.id}`, p.uid);
+    if (p.contract?.has) add(p.contract.end, 'ren', `CT ${p.id}`, p.uid);
+    if (p.ata?.has) add(p.ata.end, 'ata', `ATA ${p.id}`, p.uid);
+    if (p.contract?.pubEnd) add(p.contract.pubEnd, 'pncp', `PNCP ${p.id}`, p.uid);
+    if (p.ata?.pubEnd) add(p.ata.pubEnd, 'pncp', `PNCP ${p.id}`, p.uid);
     for (const inv of p.secti?.invoices || []) {
-      add(inv.closing, 'nf', `NF ${inv.number}`);
-      add(inv.due || (inv.released ? addDays(inv.released, state.config.sectiPayment) : ''), 'nf', `PG NF ${inv.number}`);
+      add(inv.closing, 'nf', `NF ${inv.number}`, p.uid);
+      add(inv.due || (inv.released ? addDays(inv.released, state.config.sectiPayment) : ''), 'nf', `PG NF ${inv.number}`, p.uid);
     }
   }
   const label = first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
@@ -561,7 +561,7 @@ function viewCalendario() {
     const outside = d.getMonth() !== m - 1;
     return `<div class="calendar-day ${outside ? 'outside' : ''} ${key === today ? 'today' : ''}">
       <div class="day-number">${d.getDate()}</div>
-      ${(events.get(key) || []).slice(0, 3).map((e) => `<button class="cal-event ${e.kind}" title="${esc(e.text)}" aria-label="${esc(e.text)} em ${esc(fmtDate(key))}">${esc(e.text)}</button>`).join('')}
+      ${(events.get(key) || []).slice(0, 3).map((e) => `<button class="cal-event ${e.kind}" data-action="open-process" data-uid="${e.uid}" title="${esc(e.text)}" aria-label="Abrir processo ${esc(e.text)} em ${esc(fmtDate(key))}">${esc(e.text)}</button>`).join('')}
       ${(events.get(key) || []).length > 3 ? `<span class="table-hint">+${events.get(key).length - 3}</span>` : ''}
     </div>`;
   }).join('');
@@ -585,7 +585,7 @@ function viewCalendario() {
     <section class="section-head"><div><h2>Próximos eventos</h2><p>Agenda contínua, além do mês exibido.</p></div></section>
     ${upcoming.length ? `<div class="table-wrap"><table><caption>Próximos eventos</caption>
       <thead><tr><th scope="col">Data</th><th scope="col">Tipo</th><th scope="col">Evento</th></tr></thead>
-      <tbody>${upcoming.map(([d, list]) => list.map((e) => `<tr><td>${esc(fmtDate(d))}</td><td><span class="cal-key ${e.kind}">${esc(e.text.split(' ')[0])}</span></td><td>${esc(e.text)}</td></tr>`).join('')).join('')}</tbody>
+      <tbody>${upcoming.map(([d, list]) => list.map((e) => `<tr><td>${esc(fmtDate(d))}</td><td><span class="cal-key ${e.kind}">${esc(e.text.split(' ')[0])}</span></td><td><button class="btn btn-sm btn-quiet" data-action="open-process" data-uid="${e.uid}">${esc(e.text)}</button></td></tr>`).join('')).join('')}</tbody>
     </table></div>` : '<div class="empty"><h3>Sem eventos futuros</h3></div>'}
   `;
 }
